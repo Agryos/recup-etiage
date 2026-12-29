@@ -7,3 +7,4 @@ venv/
 __pycache__
 .vscode
 run_daily.sh
+benchmark/results/
