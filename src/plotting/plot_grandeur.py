@@ -71,6 +71,7 @@ def create_geojson_from_path(chemin_donees_csv:Path, output_path: Path, annee_mo
             gdf_final = gdf_final.drop(columns=col)
 
     output_geojson = output_path
+    output_geojson.parent.mkdir(parents=True, exist_ok=True)
 
     gdf_final.to_file(
         output_geojson,
