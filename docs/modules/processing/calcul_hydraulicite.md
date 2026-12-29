@@ -54,6 +54,8 @@ from src.processing.calcul_hydraulicite import ensure_QmM_moyen_historic_calcula
 ensure_QmM_moyen_historic_calculated("BSH001")
 ```
 
+**Processus** : Le calcul utilise [DuckDB](../db/index.md) pour agréger les données via un `GROUP BY` SQL sur les CSV nettoyés, remplaçant l'ancienne boucle Python station × mois.
+
 **Résultat** : `output/QmM_moyen/QmM_moyennes_{code_sandre}_1991_2020.csv`
 
 ---
@@ -104,5 +106,6 @@ calcul_hydraulicite_mensuel("2026-06", "BSH001")
 - [Module Processing](index.md)
 - [Concept Hydraulicité](../../concepts/hydraulicite.md)
 - [Module Plotting - Visualisation](../../modules/plotting/plot_grandeur.md)
+- [Module DB (DuckDB)](../db/index.md)
 
 
