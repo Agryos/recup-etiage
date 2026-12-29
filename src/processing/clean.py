@@ -211,6 +211,51 @@ def ensure_all_cleaned_up_to_now(code_reseau_sandre: str, grandeur: str):
             pbar.update(1)
 
 
+def ensure_months_for_vcn3(code_reseau_sandre: str, grandeur: str, mois_cible: int):
+    """
+    S'assure que les données nécessaires au calcul du VCN3 d'un mois sont disponibles.
+    Télécharge uniquement le mois cible et le mois précédent pour chaque année (2021+).
+    :param code_reseau_sandre: Code du réseau sandre.
+    :param grandeur: La grandeur à nettoyer.
+    :param mois_cible: Le mois cible (1-12).
+    :return: Rien
+    """
+    from datetime import datetime
+    from dateutil.relativedelta import relativedelta
+
+    now = datetime.now()
+    annee_actuelle = now.year
+
+    # Identifier les mois nécessaires : mois cible + mois précédent, pour chaque année depuis 2021
+    mois_necessaires = set()
+    for annee in range(2021, annee_actuelle + 1):
+        # Mois cible
+        mois_cible_date = datetime(annee, mois_cible, 1)
+        if mois_cible_date <= now:
+            mois_necessaires.add(mois_cible_date.strftime("%Y-%m"))
+        # Mois précédent (pour la moyenne glissante de 3 jours)
+        mois_prev_date = mois_cible_date - relativedelta(months=1)
+        mois_necessaires.add(mois_prev_date.strftime("%Y-%m"))
+
+    # Filtrer les mois manquants
+    mois_manquants = []
+    for annee_mois in sorted(mois_necessaires):
+        chemin_fichier = utils.get_path_clean_csv(code_reseau_sandre, annee_mois, grandeur)
+        if not chemin_fichier.exists():
+            mois_manquants.append(annee_mois)
+
+    if not mois_manquants:
+        return
+
+    suppress_noisy_loggers()
+    logger.info(f"Téléchargement de {len(mois_manquants)} mois pour le VCN3 (mois {mois_cible})...")
+
+    with tqdm(total=len(mois_manquants), desc=f"Téléchargement VCN3 {grandeur}", unit="mois") as pbar:
+        for annee_mois in mois_manquants:
+            ensure_single_month_cleaned(annee_mois, code_reseau_sandre, grandeur)
+            pbar.update(1)
+
+
 if __name__ == "__main__":
     ensure_single_month_cleaned("2025-06", "BSH001","QmnJ")
     ensure_single_month_cleaned("2025-07", "BSH001","QmnJ")

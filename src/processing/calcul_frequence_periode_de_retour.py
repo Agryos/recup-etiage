@@ -382,7 +382,7 @@ def ensure_frequence_non_depassement_periode_retour_calcule(annee_mois:str, code
     df_station = station.get_stations(code_sandre, annee_mois)
 
     # Pré-calcul du VCN3 minimum pour le mois cible sur toutes les années (une seule passe DuckDB).
-    clean.ensure_all_cleaned_up_to_now(code_sandre, "QmnJ")
+    clean.ensure_months_for_vcn3(code_sandre, "QmnJ", mois)
     if code_sandre == "":
         csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / "clean-QmnJ-*.csv")
     else:
