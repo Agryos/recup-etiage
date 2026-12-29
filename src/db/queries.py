@@ -110,23 +110,18 @@ def compute_vcn3_historique(con: duckdb.DuckDBPyConnection, view_name: str = "qm
     return df_result
 
 
-def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
-                         view_name: str = "qmnj_cleaned") -> pd.DataFrame:
+def compute_vcn3_all_mensuel(con: duckdb.DuckDBPyConnection,
+                             view_name: str = "qmnj_cleaned") -> pd.DataFrame:
     """
-    Calcule le VCN3 mensuel pour une année et un mois donnés.
+    Calcule le VCN3 mensuel pour TOUS les mois de 1991 à 2020 en une seule passe.
+
+    Remplace les 360 appels individuels à compute_vcn3_mensuel par une
+    unique requête avec la fenêtre SQL calculée une seule fois.
 
     :param con: La connexion DuckDB.
     :param view_name: Le nom de la vue contenant les données QmnJ nettoyées.
-    :param annee: L'année (ex: 2023).
-    :param mois: Le mois (1-12).
-    :return: Un DataFrame avec les colonnes code_station, vcn3_mensuel.
+    :return: Un DataFrame avec les colonnes code_station, annee, mois, vcn3_mensuel.
     """
-    # Calculer le premier jour du mois et le dernier jour
-    import calendar
-    dernier_jour = calendar.monthrange(annee, mois)[1]
-    date_debut = f"{annee}-{mois:02d}-01"
-    date_fin = f"{annee}-{mois:02d}-{dernier_jour:02d}"
-
     query = f"""
         WITH all_data AS (
             SELECT
@@ -153,13 +148,36 @@ def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
         )
         SELECT
             code_station,
+            YEAR(date_obs_elab) AS annee,
+            MONTH(date_obs_elab) AS mois,
             MIN(moyenne_glissante) AS vcn3_mensuel
         FROM rolling_means
         WHERE cnt >= 3
-          AND date_obs_elab >= DATE '{date_debut}'
-          AND date_obs_elab <= DATE '{date_fin}'
-        GROUP BY code_station
-        ORDER BY code_station
+          AND date_obs_elab >= DATE '1991-01-01'
+          AND date_obs_elab <= DATE '2020-12-31'
+        GROUP BY code_station, annee, mois
+        ORDER BY code_station, annee, mois
     """
+    logger.info("Calcul de tous les VCN3 mensuels (1991-2020) via DuckDB...")
     df_result = con.execute(query).df()
+    logger.info(f"VCN3 mensuels calculés : {len(df_result)} lignes.")
+    return df_result
+
+
+def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
+                         view_name: str = "qmnj_cleaned") -> pd.DataFrame:
+    """
+    Calcule le VCN3 mensuel pour une année et un mois donnés.
+    Utilise compute_vcn3_all_mensuel et filtre le résultat.
+
+    :param con: La connexion DuckDB.
+    :param view_name: Le nom de la vue contenant les données QmnJ nettoyées.
+    :param annee: L'année (ex: 2023).
+    :param mois: Le mois (1-12).
+    :return: Un DataFrame avec les colonnes code_station, vcn3_mensuel.
+    """
+    df_all = compute_vcn3_all_mensuel(con, view_name)
+    df_result = df_all[(df_all["annee"] == annee) & (df_all["mois"] == mois)][
+        ["code_station", "vcn3_mensuel"]
+    ].reset_index(drop=True)
     return df_result

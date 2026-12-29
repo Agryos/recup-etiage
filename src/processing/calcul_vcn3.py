@@ -12,7 +12,7 @@ import src.utils.utils_file as utils_file
 from src.config.logging_config import setup_logger
 from src.config.paths import OUTPUT_DIR
 from src.db.connection import get_connection, create_view_from_csv_glob
-from src.db.queries import compute_vcn3_historique, compute_vcn3_mensuel
+from src.db.queries import compute_vcn3_historique, compute_vcn3_mensuel, compute_vcn3_all_mensuel
 
 # Initialiser le logger
 logger = setup_logger(name="calcul_vcn3")
@@ -145,11 +145,14 @@ def calcule_minimum_glissant_moyen_1991_2020(code_sandre:str):
         # Calcul de la moyenne historique (remplace la triple boucle).
         df_vcn3_historique = compute_vcn3_historique(con, "qmnj_cleaned")
 
-        # Export des VCN3 mensuels (une requête par mois pour garder le format existant).
+        # Export des VCN3 mensuels : une seule passe SQL, puis écriture des 360 CSV.
+        df_all_mensuel = compute_vcn3_all_mensuel(con, "qmnj_cleaned")
         for annee in range(1991, 2021):
             for mois in range(1, 13):
                 mois_str = f"{mois:02d}"
-                df_mensuel = compute_vcn3_mensuel(con, annee, mois, "qmnj_cleaned")
+                df_mensuel = df_all_mensuel[
+                    (df_all_mensuel["annee"] == annee) & (df_all_mensuel["mois"] == mois)
+                ][["code_station", "vcn3_mensuel"]].reset_index(drop=True)
                 if not df_mensuel.empty:
                     df_mensuel.to_csv(
                         utils.get_path_vcn3_mensuel(code_sandre, f"{annee}-{mois_str}"),
