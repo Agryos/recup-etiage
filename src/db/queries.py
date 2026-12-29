@@ -181,3 +181,54 @@ def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
         ["code_station", "vcn3_mensuel"]
     ].reset_index(drop=True)
     return df_result
+
+
+def compute_vcn3_mois_toutes_annees(con: duckdb.DuckDBPyConnection, mois: int,
+                                    view_name: str = "qmnj_cleaned") -> pd.DataFrame:
+    """
+    Calcule le VCN3 pour un mois donné sur TOUTES les années disponibles dans la vue.
+    Utilisé pour trouver le VCN3 minimum historique d'un mois.
+
+    :param con: La connexion DuckDB.
+    :param mois: Le mois (1-12).
+    :param view_name: Le nom de la vue contenant les données QmnJ nettoyées.
+    :return: Un DataFrame avec les colonnes code_station, annee, vcn3_mensuel.
+    """
+    query = f"""
+        WITH all_data AS (
+            SELECT
+                code_station,
+                CAST(date_obs_elab AS DATE) AS date_obs_elab,
+                CAST(resultat_obs_elab AS DOUBLE) AS resultat_obs_elab
+            FROM {view_name}
+            WHERE CAST(date_obs_elab AS DATE) >= DATE '1990-12-01'
+        ),
+        rolling_means AS (
+            SELECT
+                code_station,
+                date_obs_elab,
+                AVG(resultat_obs_elab) OVER w AS moyenne_glissante,
+                COUNT(resultat_obs_elab) OVER w AS cnt
+            FROM all_data
+            WHERE resultat_obs_elab IS NOT NULL
+            WINDOW w AS (
+                PARTITION BY code_station
+                ORDER BY date_obs_elab
+                RANGE BETWEEN INTERVAL 2 DAYS PRECEDING AND CURRENT ROW
+            )
+        )
+        SELECT
+            code_station,
+            YEAR(date_obs_elab) AS annee,
+            MIN(moyenne_glissante) AS vcn3_mensuel
+        FROM rolling_means
+        WHERE cnt >= 3
+          AND MONTH(date_obs_elab) = {mois}
+          AND date_obs_elab >= DATE '1991-01-01'
+        GROUP BY code_station, annee
+        ORDER BY code_station, annee
+    """
+    logger.info(f"Calcul du VCN3 pour le mois {mois} sur toutes les années via DuckDB...")
+    df_result = con.execute(query).df()
+    logger.info(f"VCN3 mois {mois} calculés : {len(df_result)} lignes.")
+    return df_result

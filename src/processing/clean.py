@@ -175,6 +175,27 @@ def ensure_historic_cleaned(code_reseau_sandre:str, grandeur:str):
             clean_historic_data(code_reseau_sandre, grandeur)
 
 
+def ensure_all_cleaned_up_to_now(code_reseau_sandre: str, grandeur: str):
+    """
+    S'assure que toutes les données de 1991 à aujourd'hui sont nettoyées.
+    Télécharge les données manquantes (2021+) une seule fois.
+    :param code_reseau_sandre: Code du réseau sandre.
+    :param grandeur: La grandeur à nettoyer.
+    :return: Rien
+    """
+    from datetime import datetime
+    start_date = "1991-01-01"
+    if grandeur == "QmnJ":
+        start_date = "1990-12-01"
+    now = datetime.now()
+    end_date = now.replace(day=1)
+    for date in pd.date_range(start_date, end_date, freq="MS"):
+        annee_mois = date.strftime("%Y-%m")
+        chemin_fichier_clean_mensuel = utils.get_path_clean_csv(code_reseau_sandre, annee_mois, grandeur)
+        if not chemin_fichier_clean_mensuel.exists():
+            ensure_single_month_cleaned(annee_mois, code_reseau_sandre, grandeur)
+
+
 if __name__ == "__main__":
     ensure_single_month_cleaned("2025-06", "BSH001","QmnJ")
     ensure_single_month_cleaned("2025-07", "BSH001","QmnJ")
