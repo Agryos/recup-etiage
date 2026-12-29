@@ -13,7 +13,6 @@ scipy
 rasterio
 dotenv
 pynsee
-duckdb
 
 # WebUI
 fastapi>=0.110

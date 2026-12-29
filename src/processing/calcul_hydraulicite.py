@@ -7,8 +7,6 @@ import logging
 import src.utils.utils_file as utils_file
 from src.config.logging_config import setup_logger
 from src.config.paths import OUTPUT_DIR
-from src.db.connection import get_connection, create_view_from_csv_glob
-from src.db.queries import compute_qmm_moyen_historique
 
 # Initialiser le logger
 logger = setup_logger(name="calcul_hydraulicite")
@@ -138,29 +136,43 @@ def calcule_QmM_moyen_historic(code_sandre:str):
     """
     Calcule le QmM moyen historique allant de 1991 à 2020.
     Sauvegarde le résultat dans QmM_moyennes_{code_sandre}_1991_2020.csv
-    Utilise DuckDB pour le calcul vectorisé (remplace la boucle station × mois).
     :param code_sandre: Le code Sandre de la liste à calculer la moyenne.
     """
     logger.info(f"Calcul du QmM moyen historique - {code_sandre}")
+    # On récupère et on aggrège toutes les années.
+    df_all_qmm = get_all_qmm(code_sandre)
 
-    # S'assurer que les données nettoyées historiques existent.
-    clean.ensure_historic_cleaned(code_sandre, "QmM")
+    # On va faire un gros tableau csv qui contient pour chaques stations, pour chaque mois [1-12]. La moyenne du débit moyen mensuel.
+    # En essayant de garder le format des csv Hub'eau de préférence.
+    # code_station, date_osb_elab, QmM_moyenne
 
-    # Construire le motif glob des CSV nettoyés.
-    if code_sandre == "":
-        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / "clean-QmM-*.csv")
-    else:
-        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / f"clean-QmM-{code_sandre}-*.csv")
+    # On prend tous les numéros de stations
+    df_all_stations = df_all_qmm["code_station"].drop_duplicates()
 
-    # Créer la connexion DuckDB et la vue sur les CSV.
-    con = get_connection()
-    try:
-        create_view_from_csv_glob(con, "qmm_cleaned", csv_glob)
-        df_qmm_moyennes = compute_qmm_moyen_historique(con, "qmm_cleaned")
-    finally:
-        con.close()
+    # boucle sur chaque station
+    rows = []
+    for station_code in df_all_stations:
+        # boucle sur les 12 mois
+        for mois in range(1, 13):
+            mois_str = f"{mois:02d}"
 
-    logging.debug(df_qmm_moyennes)
+            # calcul moyenne QmM
+            qmm_moyenne = get_QmM_moyenne_station_mois_from_df_all(
+                df_all=df_all_qmm,
+                station_code=station_code,
+                mois=mois_str
+            )
+
+            row = {
+                "code_station": station_code,
+                "mois": mois_str,
+                "QmM_moyenne": qmm_moyenne
+            }
+
+            rows.append(row)
+
+    df_qmm_moyennes = pd.DataFrame(rows)
+    logger.debug(df_qmm_moyennes)
 
     output_file = utils.get_path_qmm_moyen_historique(code_sandre)
     df_qmm_moyennes.to_csv(

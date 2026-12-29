@@ -68,7 +68,7 @@ ensure_calcul_vcn3_calcule("2026-06", "BSH001")
 **Processus**
 1. Nettoie les données QmnJ si nécessaire
 2. Charge les données
-3. Calcule la moyenne glissante sur 3 jours via [DuckDB](../db/index.md) (fenêtres SQL)
+3. Calcule la moyenne glissante sur 3 jours (fenêtres glissantes)
 4. Identifie le VCN3 pour chaque station
 5. Exporte en CSV
 
@@ -113,6 +113,5 @@ ensure_calcul_vcn3_calcule("2026-06", "BSH001")
 - [Module Processing](index.md)
 - [Concept VCN3](../../concepts/vcn3.md)
 - [Module Plotting - Visualisation](../../modules/plotting/plot_grandeur.md)
-- [Module DB (DuckDB)](../db/index.md)
 
 

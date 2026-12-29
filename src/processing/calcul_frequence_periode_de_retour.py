@@ -20,8 +20,6 @@ from lmoments3 import distr as lm_distr
 from datetime import datetime
 import src.utils.utils_file as utils_file
 from src.config.paths import OUTPUT_DIR
-from src.db.connection import get_connection, create_view_from_csv_glob
-from src.db.queries import compute_vcn3_mois_toutes_annees
 from src.config.logging_config import setup_logger
 
 # Initialiser le logger
@@ -381,38 +379,15 @@ def ensure_frequence_non_depassement_periode_retour_calcule(annee_mois:str, code
     mois = date.month
     df_station = station.get_stations(code_sandre, annee_mois)
 
-    # Pré-calcul du VCN3 minimum pour le mois cible sur toutes les années (une seule passe DuckDB).
+    # S'assurer que les données nécessaires au VCN3 sont téléchargées.
     clean.ensure_months_for_vcn3(code_sandre, "QmnJ", mois)
-    if code_sandre == "":
-        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / "clean-QmnJ-*.csv")
-    else:
-        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / f"clean-QmnJ-{code_sandre}-*.csv")
-    con = get_connection()
-    try:
-        create_view_from_csv_glob(con, "qmnj_cleaned", csv_glob)
-        with tqdm(desc="Pré-calcul VCN3 min (DuckDB)", total=1, unit="étape") as pbar:
-            df_vcn3_mois = compute_vcn3_mois_toutes_annees(con, mois, "qmnj_cleaned")
-            pbar.update(1)
-    finally:
-        con.close()
-
-    # Construire un dictionnaire station -> (min_vcn3, annee_min)
-    vcn3_min_dict = {}
-    if not df_vcn3_mois.empty:
-        idx_min = df_vcn3_mois.groupby("code_station")["vcn3_mensuel"].idxmin()
-        for _, row in df_vcn3_mois.loc[idx_min].iterrows():
-            vcn3_min_dict[row["code_station"]] = (row["vcn3_mensuel"], row["annee"])
 
     all_rows = []
     with tqdm(total=len(df_station)) as pbar:
         for station_code in df_station["code_station"]:
             calcul_vcn3.ensure_calcul_vcn3_station(station_code, code_sandre)
             valeur = calcul_vcn3.get_vcn3_station_mois(calcul_vcn3.get_df_moyenne_glissante(annee_mois, code_sandre),station_code, annee=annee, mois=mois)
-            if station_code in vcn3_min_dict:
-                res_min, annee_min = vcn3_min_dict[station_code]
-                date_min = datetime(int(annee_min), mois, 1)
-            else:
-                res_min, date_min = pd.NA, pd.NA
+            res_min, date_min = calcul_vcn3.find_vcn3_min(datetime(1991,1,1), datetime.today(), mois, code_sandre, station_code)
             if not pd.isna(valeur):
                 row = get_result_station(station_code, mois_str, code_sandre, valeur, plot_resultat=is_result_plotted)
                 row["code_station"] = station_code
