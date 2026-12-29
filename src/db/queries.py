@@ -27,7 +27,7 @@ def compute_qmm_moyen_historique(con: duckdb.DuckDBPyConnection, view_name: str 
         SELECT
             code_station,
             LPAD(CAST(MONTH(CAST(date_obs_elab AS DATE)) AS VARCHAR), 2, '0') AS mois,
-            AVG(resultat_obs_elab) AS QmM_moyenne
+            AVG(CAST(resultat_obs_elab AS DOUBLE)) AS QmM_moyenne
         FROM {view_name}
         WHERE CAST(date_obs_elab AS DATE) >= DATE '1991-01-01'
           AND CAST(date_obs_elab AS DATE) <= DATE '2020-12-31'
@@ -62,7 +62,7 @@ def compute_vcn3_historique(con: duckdb.DuckDBPyConnection, view_name: str = "qm
             SELECT
                 code_station,
                 CAST(date_obs_elab AS DATE) AS date_obs_elab,
-                resultat_obs_elab
+                CAST(resultat_obs_elab AS DOUBLE) AS resultat_obs_elab
             FROM {view_name}
             WHERE CAST(date_obs_elab AS DATE) >= DATE '1990-12-01'
               AND CAST(date_obs_elab AS DATE) <= DATE '2020-12-31'
@@ -74,6 +74,7 @@ def compute_vcn3_historique(con: duckdb.DuckDBPyConnection, view_name: str = "qm
                 AVG(resultat_obs_elab) OVER w AS moyenne_glissante,
                 COUNT(resultat_obs_elab) OVER w AS cnt
             FROM all_data
+            WHERE resultat_obs_elab IS NOT NULL
             WINDOW w AS (
                 PARTITION BY code_station
                 ORDER BY date_obs_elab
@@ -131,7 +132,7 @@ def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
             SELECT
                 code_station,
                 CAST(date_obs_elab AS DATE) AS date_obs_elab,
-                resultat_obs_elab
+                CAST(resultat_obs_elab AS DOUBLE) AS resultat_obs_elab
             FROM {view_name}
             WHERE CAST(date_obs_elab AS DATE) >= DATE '1990-12-01'
               AND CAST(date_obs_elab AS DATE) <= DATE '2020-12-31'
@@ -143,6 +144,7 @@ def compute_vcn3_mensuel(con: duckdb.DuckDBPyConnection, annee: int, mois: int,
                 AVG(resultat_obs_elab) OVER w AS moyenne_glissante,
                 COUNT(resultat_obs_elab) OVER w AS cnt
             FROM all_data
+            WHERE resultat_obs_elab IS NOT NULL
             WINDOW w AS (
                 PARTITION BY code_station
                 ORDER BY date_obs_elab
