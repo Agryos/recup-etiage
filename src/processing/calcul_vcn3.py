@@ -143,10 +143,13 @@ def calcule_minimum_glissant_moyen_1991_2020(code_sandre:str):
         create_view_from_csv_glob(con, "qmnj_cleaned", csv_glob)
 
         # Calcul de la moyenne historique (remplace la triple boucle).
-        df_vcn3_historique = compute_vcn3_historique(con, "qmnj_cleaned")
+        with tqdm(desc="Calcul VCN3 historique (DuckDB)", total=2, unit="étape") as pbar:
+            df_vcn3_historique = compute_vcn3_historique(con, "qmnj_cleaned")
+            pbar.update(1)
 
-        # Export des VCN3 mensuels : une seule passe SQL, puis écriture des 360 CSV.
-        df_all_mensuel = compute_vcn3_all_mensuel(con, "qmnj_cleaned")
+            # Export des VCN3 mensuels : une seule passe SQL, puis écriture des 360 CSV.
+            df_all_mensuel = compute_vcn3_all_mensuel(con, "qmnj_cleaned")
+            pbar.update(1)
         for annee in range(1991, 2021):
             for mois in range(1, 13):
                 mois_str = f"{mois:02d}"

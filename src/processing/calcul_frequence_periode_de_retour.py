@@ -390,7 +390,9 @@ def ensure_frequence_non_depassement_periode_retour_calcule(annee_mois:str, code
     con = get_connection()
     try:
         create_view_from_csv_glob(con, "qmnj_cleaned", csv_glob)
-        df_vcn3_mois = compute_vcn3_mois_toutes_annees(con, mois, "qmnj_cleaned")
+        with tqdm(desc="Pré-calcul VCN3 min (DuckDB)", total=1, unit="étape") as pbar:
+            df_vcn3_mois = compute_vcn3_mois_toutes_annees(con, mois, "qmnj_cleaned")
+            pbar.update(1)
     finally:
         con.close()
 
