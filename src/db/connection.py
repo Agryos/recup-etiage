@@ -34,7 +34,7 @@ def create_view_from_csv_glob(con: duckdb.DuckDBPyConnection, view_name: str, cs
     con.execute(f"DROP VIEW IF EXISTS {view_name}")
     con.execute(f"""
         CREATE VIEW {view_name} AS
-        SELECT * FROM read_csv('{csv_glob}', header=true, auto_detect=true)
+        SELECT * FROM read_csv('{csv_glob}', header=true, auto_detect=true, union_by_name=true)
     """)
     logger.debug(f"Vue '{view_name}' créée sur : {csv_glob}")
 
