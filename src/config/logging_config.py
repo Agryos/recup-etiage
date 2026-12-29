@@ -30,9 +30,14 @@ def suppress_noisy_loggers():
         "niquests",
         "datagouv",
         "utils_proxy",
+        "pyogrio",
+        "geopandas",
     ]
     for name in noisy_loggers:
         logging.getLogger(name).setLevel(logging.ERROR)
+
+    # Empêcher le logger racine d'afficher en double
+    logging.getLogger().setLevel(logging.WARNING)
 
 def setup_logger(name: str = "app", log_file: str = OUTPUT_DIR/"logs/app.log", level: int = logging.INFO) -> logging.Logger:
     """
