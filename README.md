@@ -26,8 +26,14 @@ Pour utiliser ce programme, vous avez besoin de :
 - **Python 3.11 ou supérieur** installé
 - Git (git bash) installé
 - Une connexion internet (pour télécharger les données et les paquets nécessaires)
+- **CPU avec support AVX2** (pour DuckDB) — la plupart des CPU récents l'ont
 
 > ⚠️ **Important** : Si vous êtes sur le réseau interne de votre organisation, vous devrez peut-être configurer un proxy (voir section dédiée plus bas).
+
+> 💡 **Serveur sans AVX2 ?** Si votre serveur ne supporte pas AVX2 (erreur `Illegal instruction`), utilisez la branche `no-duckDB/old-no-duck-db` qui contient les mêmes optimisations sans DuckDB :
+> ```bash
+> git checkout no-duckDB/old-no-duck-db
+> ```
 
 ---
 
