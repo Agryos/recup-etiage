@@ -350,12 +350,25 @@ class TestMeteoFranceNormale:
                 rows.append(row)
         return pd.DataFrame(rows)
 
+    @staticmethod
+    def _mock_decenie_index():
+        """Index décennie → id datagouv pour les tests (une seule décennie couvrant 1990-2020)."""
+        return pd.DataFrame({
+            "debut_decennie": ["1990-01-01"],
+            "fin_decennie": ["2020-12-31"],
+            "id_ressource_datagouv": ["test-id-123"],
+        })
+
     @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
-    def test_get_historic_mean_mens(self, mock_get_data, mock_path, tmp_path):
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie')
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie_to_id_datagouv')
+    @patch('src.processing.meteofrance_normale.DMeteo.update_decennie_to_id_datagouv')
+    def test_get_historic_mean_mens(self, mock_update, mock_index, mock_decennie, mock_path, tmp_path):
         """get_historic_mean doit fonctionner pour MENS (LAT/LON, AAAAMM)."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_get_data.return_value = self._make_raw_mens_df()
+        mock_update.return_value = None
+        mock_index.return_value = self._mock_decenie_index()
+        mock_decennie.return_value = self._make_raw_mens_df()
 
         result = meteofrance_normale.get_historic_mean(
             MeteoFranceDataType.MENS, datetime(2026, 8, 1), datetime(2026, 8, 31))
@@ -368,11 +381,15 @@ class TestMeteoFranceNormale:
         assert "TX_ME" in result.columns
 
     @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
-    def test_get_historic_mean_sim2_mens_still_works(self, mock_get_data, mock_path, tmp_path):
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie')
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie_to_id_datagouv')
+    @patch('src.processing.meteofrance_normale.DMeteo.update_decennie_to_id_datagouv')
+    def test_get_historic_mean_sim2_mens_still_works(self, mock_update, mock_index, mock_decennie, mock_path, tmp_path):
         """get_historic_mean doit toujours fonctionner pour SIM2_MENS (LAMBX/LAMBY, DATE)."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_get_data.return_value = self._make_raw_sim2_mens_df()
+        mock_update.return_value = None
+        mock_index.return_value = self._mock_decenie_index()
+        mock_decennie.return_value = self._make_raw_sim2_mens_df()
 
         result = meteofrance_normale.get_historic_mean(
             MeteoFranceDataType.SIM2_MENS, datetime(2026, 8, 1), datetime(2026, 8, 31))
@@ -382,11 +399,15 @@ class TestMeteoFranceNormale:
         assert {"LAMBX", "LAMBY"}.issubset(result.columns)
 
     @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
-    def test_get_rapport_normale_mens(self, mock_get_data, mock_path, tmp_path):
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie')
+    @patch('src.processing.meteofrance_normale.DMeteo.get_df_decennie_to_id_datagouv')
+    @patch('src.processing.meteofrance_normale.DMeteo.update_decennie_to_id_datagouv')
+    def test_get_rapport_normale_mens(self, mock_update, mock_index, mock_decennie, mock_path, tmp_path):
         """get_rapport_normale doit calculer les rapports à la normale pour MENS."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_get_data.return_value = self._make_raw_mens_df()
+        mock_update.return_value = None
+        mock_index.return_value = self._mock_decenie_index()
+        mock_decennie.return_value = self._make_raw_mens_df()
 
         df_actuel = self._make_aggregated_mens_df(2026)
         result = meteofrance_normale.get_rapport_normale(

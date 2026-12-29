@@ -96,19 +96,44 @@ def get_historic_mean(data_freq:MeteoFranceDataType, date_debut:datetime, date_f
     if chemin_historic_aggregation.exists() and is_path_valid_age(chemin_historic_aggregation):
         return pd.read_csv(chemin_historic_aggregation)
 
-    # On charge toutes les données 1990-2020 en une seule passe (au lieu de 31 lectures).
-    df_complet = DMeteo.get_data_in_range(
-        data_freq,
-        date_debut.replace(year=1990),
-        date_fin.replace(year=2020),
-        has_index_update=False,
-        is_data_update_allowed=True
-    )
-    if df_complet.empty:
+    # On charge toutes les données 1990-2020 en une seule passe.
+    # On bypass get_data_in_range car son filter_range_in_df fait un strptime
+    # ligne par ligne (très lent sur 3M+ lignes). On fait le filtre nous-mêmes
+    # avec un masque booléen sur l'entier (quasi instantané).
+    DMeteo.update_decennie_to_id_datagouv(data_freq)
+    df_decenie_to_id = DMeteo.get_df_decennie_to_id_datagouv(data_freq)
+    date_debut_full = date_debut.replace(year=1990)
+    date_fin_full = date_fin.replace(year=2020)
+
+    all_decade_dfs = []
+    for i in df_decenie_to_id.index:
+        row = df_decenie_to_id.loc[i]
+        date_debut_row = datetime.strptime(row["debut_decennie"], "%Y-%m-%d")
+        date_fin_row = datetime.strptime(row["fin_decennie"], "%Y-%m-%d")
+        id_datagouv = row["id_ressource_datagouv"]
+        if DMeteo.is_date_overlapping(date_debut_row, date_fin_row, date_debut_full, date_fin_full):
+            all_decade_dfs.append(
+                DMeteo.get_df_decennie(data_freq, date_debut_row, date_fin_row, id_datagouv, True)
+            )
+
+    if not all_decade_dfs:
         logger.warning("Données historiques vides. Abandon du calcul de la moyenne.")
         return pd.DataFrame()
 
-    # Créer la colonne DATE_DATETIME une seule fois (l'opération strptime est coûteuse).
+    df_complet = pd.concat(all_decade_dfs, ignore_index=True)
+
+    # Dédupliquer (comme get_data_in_range le fait).
+    match data_freq:
+        case MeteoFranceDataType.SIM2_QUOT | MeteoFranceDataType.SIM2_MENS:
+            df_complet.drop_duplicates(subset=["LAMBX", "LAMBY", "DATE"], inplace=True)
+        case MeteoFranceDataType.QUOT:
+            df_complet.drop_duplicates(subset=["LAT", "LON", "AAAAMMJJ"], inplace=True)
+        case MeteoFranceDataType.MENS:
+            df_complet.drop_duplicates(subset=["LAT", "LON", "AAAAMM"], inplace=True)
+        case _:
+            raise NotImplementedError
+
+    # Créer la colonne DATE_DATETIME avec pd.to_datetime (vectorisé, rapide).
     date_column = get_date_column_name(data_freq)
     match data_freq:
         case MeteoFranceDataType.SIM2_QUOT | MeteoFranceDataType.QUOT:
