@@ -48,7 +48,7 @@ def run():
         # Mode CLI
         mode_cli(args)
     
-    logger.info("\n" + "="*60)
+    logger.info("="*60)
     logger.info("GENERATION TERMINEE AVEC SUCCES !")
     logger.info("="*60)
 
