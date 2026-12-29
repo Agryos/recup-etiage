@@ -310,16 +310,52 @@ class TestMeteoFranceNormale:
             "ECOULEMENT": [1.0, 2.0],
         })
 
-    @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.df_range_processed')
-    def test_get_historic_mean_mens(self, mock_df_range, mock_path, tmp_path):
-        """get_historic_mean doit fonctionner pour MENS (LAT/LON, AAAAMM_min).
+    @staticmethod
+    def _make_raw_mens_df():
+        """Données MENS brutes (non agrégées) pour 2 positions, août 1990-2020.
+        Contient toutes les colonnes attendues par aggregate_range."""
+        mens_cols_sum = ["RR", "RR_ME"]
+        mens_cols_mean = ["RRAB", "PMERM", "PMERMINAB", "TX", "TX_ME", "TXAB", "TXMIN",
+                          "TN", "TN_ME", "TNAB", "TNMAX", "TAMPLIM", "TAMPLIAB", "TM",
+                          "TMM", "TMMIN", "TMMAX", "UNAB", "NBUN", "UXAB", "UMM", "TSVM",
+                          "ETP", "FXIAB", "FXI3SAB", "FXYAB", "FFM", "INST", "GLOT",
+                          "DIFT", "DIRT", "HNEIGEFTOT", "HNEIGEFAB", "NEIGETOTM", "NEIGETOTAB"]
+        rows = []
+        for year in range(1990, 2021):
+            aaaamm = int(f"{year}08")
+            for lat, lon, base in [(48.0, 2.0, 50.0), (49.0, 3.0, 60.0)]:
+                row = {"LAT": lat, "LON": lon, "AAAAMM": aaaamm}
+                for c in mens_cols_sum:
+                    row[c] = base
+                for c in mens_cols_mean:
+                    row[c] = base * 0.5
+                rows.append(row)
+        return pd.DataFrame(rows)
 
-        Avant le fix, levait KeyError: 'DATE_min' (MENS n'a pas de colonne DATE).
-        """
+    @staticmethod
+    def _make_raw_sim2_mens_df():
+        """Données SIM2_MENS brutes (non agrégées) pour 2 positions, août 1990-2020.
+        Contient toutes les colonnes attendues par aggregate_range."""
+        sim2_cols_sum = ["PRENEI", "PRELIQ", "PRETOTM", "EVAP", "ETP", "PE", "DRAINC", "RUNC", "ECOULEMENT"]
+        sim2_cols_mean = ["T", "SWI", "SPI1", "SPI3", "SPI6", "SPI12", "SSWI1", "SSWI3", "SSWI6", "SSWI12"]
+        rows = []
+        for year in range(1990, 2021):
+            date_int = int(f"{year}08")
+            for x, y, base in [(100, 100, 10.0), (200, 200, 20.0)]:
+                row = {"LAMBX": x, "LAMBY": y, "DATE": date_int}
+                for c in sim2_cols_sum:
+                    row[c] = base
+                for c in sim2_cols_mean:
+                    row[c] = base * 0.5
+                rows.append(row)
+        return pd.DataFrame(rows)
+
+    @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
+    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
+    def test_get_historic_mean_mens(self, mock_get_data, mock_path, tmp_path):
+        """get_historic_mean doit fonctionner pour MENS (LAT/LON, AAAAMM)."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_df_range.side_effect = lambda data_freq, start_date, *a, **k: \
-            self._make_aggregated_mens_df(start_date.year)
+        mock_get_data.return_value = self._make_raw_mens_df()
 
         result = meteofrance_normale.get_historic_mean(
             MeteoFranceDataType.MENS, datetime(2026, 8, 1), datetime(2026, 8, 31))
@@ -332,12 +368,11 @@ class TestMeteoFranceNormale:
         assert "TX_ME" in result.columns
 
     @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.df_range_processed')
-    def test_get_historic_mean_sim2_mens_still_works(self, mock_df_range, mock_path, tmp_path):
-        """get_historic_mean doit toujours fonctionner pour SIM2_MENS (LAMBX/LAMBY, DATE_min)."""
+    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
+    def test_get_historic_mean_sim2_mens_still_works(self, mock_get_data, mock_path, tmp_path):
+        """get_historic_mean doit toujours fonctionner pour SIM2_MENS (LAMBX/LAMBY, DATE)."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_df_range.side_effect = lambda data_freq, start_date, *a, **k: \
-            self._make_aggregated_sim2_mens_df(start_date.year)
+        mock_get_data.return_value = self._make_raw_sim2_mens_df()
 
         result = meteofrance_normale.get_historic_mean(
             MeteoFranceDataType.SIM2_MENS, datetime(2026, 8, 1), datetime(2026, 8, 31))
@@ -347,15 +382,11 @@ class TestMeteoFranceNormale:
         assert {"LAMBX", "LAMBY"}.issubset(result.columns)
 
     @patch('src.processing.meteofrance_normale.get_path_meteofrance_historic_mean')
-    @patch('src.processing.meteofrance_normale.df_range_processed')
-    def test_get_rapport_normale_mens(self, mock_df_range, mock_path, tmp_path):
-        """get_rapport_normale doit calculer les rapports à la normale pour MENS.
-
-        Avant le fix, levait KeyError sur set_index(['LAMBX','LAMBY']) (MENS utilise LAT/LON).
-        """
+    @patch('src.processing.meteofrance_normale.DMeteo.get_data_in_range')
+    def test_get_rapport_normale_mens(self, mock_get_data, mock_path, tmp_path):
+        """get_rapport_normale doit calculer les rapports à la normale pour MENS."""
         mock_path.return_value = tmp_path / "nonexistent-historic.csv"
-        mock_df_range.side_effect = lambda data_freq, start_date, *a, **k: \
-            self._make_aggregated_mens_df(start_date.year)
+        mock_get_data.return_value = self._make_raw_mens_df()
 
         df_actuel = self._make_aggregated_mens_df(2026)
         result = meteofrance_normale.get_rapport_normale(

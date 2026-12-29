@@ -96,18 +96,53 @@ def get_historic_mean(data_freq:MeteoFranceDataType, date_debut:datetime, date_f
     if chemin_historic_aggregation.exists() and is_path_valid_age(chemin_historic_aggregation):
         return pd.read_csv(chemin_historic_aggregation)
 
-    # On récupère tous les dataframes de chaque années sur la période date_début-date_fin
+    # On charge toutes les données 1990-2020 en une seule passe (au lieu de 31 lectures).
+    df_complet = DMeteo.get_data_in_range(
+        data_freq,
+        date_debut.replace(year=1990),
+        date_fin.replace(year=2020),
+        has_index_update=False,
+        is_data_update_allowed=True
+    )
+    if df_complet.empty:
+        logger.warning("Données historiques vides. Abandon du calcul de la moyenne.")
+        return pd.DataFrame()
+
+    # Créer la colonne DATE_DATETIME une seule fois (l'opération strptime est coûteuse).
+    date_column = get_date_column_name(data_freq)
+    match data_freq:
+        case MeteoFranceDataType.SIM2_QUOT | MeteoFranceDataType.QUOT:
+            format_date = "%Y%m%d"
+        case MeteoFranceDataType.SIM2_MENS | MeteoFranceDataType.MENS:
+            format_date = "%Y%m"
+        case _:
+            raise NotImplementedError
+    df_complet["DATE_DATETIME"] = pd.to_datetime(
+        df_complet[date_column].astype(str), format=format_date
+    )
+
+    # Filtrer par année avec un simple masque booléen sur l'entier (quasi instantané).
     all_df = []
     position_columns = get_position_columns(data_freq)
-    date_column = get_date_column_name(data_freq)
-    for annee in range(1990,2021):
-        date_debut_extrait_historique = date_debut.replace(year=annee)
-        date_fin_extrait_historique = date_fin.replace(year=annee)
+    for annee in range(1990, 2021):
+        int_debut = int(date_debut.replace(year=annee).strftime(format_date))
+        int_fin = int(date_fin.replace(year=annee).strftime(format_date))
+        df_annee = df_complet[
+            (df_complet[date_column] >= int_debut) & (df_complet[date_column] <= int_fin)
+        ]
+        if df_annee.empty:
+            continue
+        df_annee = df_annee.copy()
 
-        df_panda = df_range_processed(data_freq, date_debut_extrait_historique, date_fin_extrait_historique, True)
+        # Aggréger par position (comme avant).
+        df_panda = MeteoAgg.aggregate_range(data_freq, df_annee, GroupByMethod.BY_POSITION)
         df_panda["DATE"] = df_panda[f"{date_column}_min"]
         df_panda["DATE_DATETIME"] = df_panda["DATE_DATETIME_min"]
         all_df.append(df_panda)
+
+    if not all_df:
+        logger.warning("Aucune donnée historique trouvée. Abandon.")
+        return pd.DataFrame()
 
     df_concatenated = pd.concat(all_df, ignore_index=True)
 
