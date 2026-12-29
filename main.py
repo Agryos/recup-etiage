@@ -18,7 +18,7 @@ import argparse
 from pynsee.utils import clear_all_cache
 from src.cli.main_cli import setup_parser, mode_cli
 from src.cli.main_interactive import mode_interactif
-from src.config.logging_config import setup_logger
+from src.config.logging_config import setup_logger, suppress_noisy_loggers
 
 # Configuration du logger
 logger = setup_logger(name="main")
@@ -29,6 +29,9 @@ def run():
     Point d'entrée principal pour l'application.
     Décide entre le mode CLI et le mode interactif.
     """
+    # Supprimer les logs verbeux des bibliothèques tierces
+    suppress_noisy_loggers()
+
     # Nettoyer le cache de Pynsee
     clear_all_cache()
     
