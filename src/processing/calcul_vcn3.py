@@ -10,6 +10,9 @@ from functools import cache
 import logging
 import src.utils.utils_file as utils_file
 from src.config.logging_config import setup_logger
+from src.config.paths import OUTPUT_DIR
+from src.db.connection import get_connection, create_view_from_csv_glob
+from src.db.queries import compute_vcn3_historique, compute_vcn3_mensuel
 
 # Initialiser le logger
 logger = setup_logger(name="calcul_vcn3")
@@ -120,83 +123,53 @@ def calcule_minimum_glissant_moyen_1991_2020(code_sandre:str):
     """
     Calcule la moyenne des minimum glissant historique allant de 1991 à 2020.
     Sauvegarde le résultat dans QmnJ_moyennes_{code_sandre}_1991_2020.csv
+    Utilise DuckDB pour le calcul vectorisé (remplace la triple boucle mois × station × année).
+    :param code_sandre: Le code Sandre de la liste à calculer.
     """
+    logger.info(f"Calcul du VCN3 historique - {code_sandre}")
 
-    # On récupère et on aggrège toutes les années.
-    df_all_stations = get_all_stations(code_sandre)
+    # S'assurer que les données nettoyées historiques existent.
+    clean.ensure_historic_cleaned(code_sandre, "QmnJ")
 
-    # On va faire un gros tableau csv qui contient pour chaques stations, pour chaque mois [1-12]. La moyenne du débit moyen mensuel.
-    # En essayant de garder le format des csv Hub'eau de préférence.
-    # code_station, date_osb_elab, QmM_moyenne
+    # Construire le motif glob des CSV nettoyés.
+    if code_sandre == "":
+        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / "clean-QmnJ-*.csv")
+    else:
+        csv_glob = str(OUTPUT_DIR / "hubeau" / "cleaned_data" / f"clean-QmnJ-{code_sandre}-*.csv")
 
-    # boucle sur chaque station
-    save_vc3_station = {}
-    rows = []
-    # boucle sur les 12 mois
-    with tqdm(total=12*len(df_all_stations), desc="Calcul des VCN3 Historique") as pbar:
-        for mois in range(1, 13):
-            mois_str = f"{mois:02d}"
-            for station_code in df_all_stations:
-                vcn3_mensuel_1991_2020 = []
-                for annee in range(1991,2021):
-                    if not annee in save_vc3_station:
-                        save_vc3_station[annee] = {}
-                    if not mois_str in save_vc3_station[annee]:
-                        save_vc3_station[annee][mois_str] = []
-                    annee_mois = f"{annee}-{mois_str}"
-                    df_mois_actuel = get_df_moyenne_glissante(annee_mois, code_sandre)
-                    vcn3_mensuel = get_vcn3_station_mois(df_mois_actuel, station_code, annee, mois)
+    # Créer la connexion DuckDB et la vue sur les CSV.
+    con = get_connection()
+    try:
+        create_view_from_csv_glob(con, "qmnj_cleaned", csv_glob)
 
-                    # Sauvegarde du VCN3 mensuel calculé.
-                    save_vc3_station[annee][mois_str].append(
-                        {
-                            "code_station": station_code,
-                            "vcn3_mensuel": vcn3_mensuel,
-                        }
+        # Calcul de la moyenne historique (remplace la triple boucle).
+        df_vcn3_historique = compute_vcn3_historique(con, "qmnj_cleaned")
+
+        # Export des VCN3 mensuels (une requête par mois pour garder le format existant).
+        for annee in range(1991, 2021):
+            for mois in range(1, 13):
+                mois_str = f"{mois:02d}"
+                df_mensuel = compute_vcn3_mensuel(con, annee, mois, "qmnj_cleaned")
+                if not df_mensuel.empty:
+                    df_mensuel.to_csv(
+                        utils.get_path_vcn3_mensuel(code_sandre, f"{annee}-{mois_str}"),
+                        index=False
                     )
+    finally:
+        con.close()
 
-                    vcn3_mensuel_1991_2020.append(vcn3_mensuel)
+    logger.debug(f"DataFrame VCN3 historique :\n{df_vcn3_historique}")
 
-                moyenne_mininmum_glissant = np.mean(vcn3_mensuel_1991_2020)
-
-                row = {
-                    "code_station": station_code,
-                    "mois": mois_str,
-                    "moyenne_minimum_glissant": moyenne_mininmum_glissant
-                }
-
-                rows.append(row)
-                pbar.update(1)
-
-    # ==========================================
-    # DATAFRAME FINAL
-    # ==========================================
-
-    df_qmm_moyennes = pd.DataFrame(rows)
-
-    logger.debug(f"DataFrame df_qmm_moyennes :\n{df_qmm_moyennes}")
-
-    # ==========================================
-    # EXPORT CSV
-    # ==========================================
-
+    # Export de la moyenne historique.
     output_file = utils.get_path_vcn3_moyenne_historique(code_sandre)
-
-    df_qmm_moyennes.to_csv(
+    df_vcn3_historique.to_csv(
         output_file,
         index=False,
         encoding="utf-8"
     )
 
     logger.info(f"\nCSV sauvegardé : {output_file}")
-
-    # Export des vcn3 mensuel
-    for annee in save_vc3_station:
-        for mois in save_vc3_station[annee]:
-            data_frame = pd.DataFrame(save_vc3_station[annee][mois])
-            data_frame.to_csv(utils.get_path_vcn3_mensuel(code_sandre, f"{annee}-{mois}"), index=False)
-
-    logger.info(f"\nCSV vcn mensuel sauvegardé.")
+    logger.info(f"\nCSV VCN3 mensuel sauvegardé.")
 
 def test():
 
