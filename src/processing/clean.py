@@ -25,7 +25,7 @@ def get_grandeur_historique_df(grandeur:str):
     :return: Une DataFrame des données de 1991 à 2020 sur la grandeur correspondante.
     """
     if grandeur not in _cache:
-        logging.info("Reading files...")
+        logger.info("Reading files...")
         download_Hubeau.ensure_grandeur_historique_downloaded(grandeur)
         if utils.get_path_historique_raw_csv(grandeur).exists():
             _cache[grandeur] = pd.read_csv(utils.get_path_historique_raw_csv(grandeur))
@@ -43,7 +43,7 @@ def get_grandeur_historique_df(grandeur:str):
                     all_opened_df.append(pd.read_csv(utils.get_path_mensuel_raw_csv(annee_mois,grandeur)))
             all_df = pd.concat(all_opened_df, ignore_index=True)
             _cache[grandeur] = all_df
-        logging.info("Files Reading Complete")
+        logger.info("Files Reading Complete")
     return _cache[grandeur]
 
 def clean_hubeau_data(date_a_filtrer: str, code_sandre: str, path_file_to_clean=Path(""), grandeur_a_filtrer="", fichier_station_hubeau=str(OUTPUT_DIR / "hubeau" / "downloaded_data" / "stations" / "stations.csv")) -> pd.DataFrame:
@@ -69,11 +69,11 @@ def clean_hubeau_data(date_a_filtrer: str, code_sandre: str, path_file_to_clean=
         else:
             df_hubeau = get_grandeur_historique_df(grandeur_a_filtrer)
     else:
-        logging.error("Path à nettoyer vide et grandeur inexistante.")
+        logger.error("Path à nettoyer vide et grandeur inexistante.")
         raise NameError
 
     if df_hubeau.empty:
-        logging.error("Le datafame lu est vide.")
+        logger.error("Le datafame lu est vide.")
 
     # Filtrage pour avoir uniquement les enregistrements aux bonnes dates tous le bon mois.
     df_hubeau_filtre_date = df_hubeau[df_hubeau[colonne_date_hubeau].astype(str).str.contains(date_a_filtrer)]
@@ -118,7 +118,7 @@ def clean_single_month(annee_mois:str, code_sandre:str, grandeur:str):
 
     df_clean.to_csv(output_file, index=False)
 
-    logging.info(f"Fichier créé : {output_file}")
+    logger.info(f"Fichier créé : {output_file}")
 
 # DONNEE HISTORIQUE
 def clean_historic_data(code_sandre:str, grandeur:str):

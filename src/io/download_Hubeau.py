@@ -52,9 +52,9 @@ def ensure_grandeur_mensuel_downloaded(annee_mois:str, grandeur:str):
     """
     complete_path = utils.get_path_mensuel_raw_csv(annee_mois,grandeur)
     if utils_file.is_file_need_download(complete_path):
-        logging.info(f"Téléchargement du fichier en cours : {complete_path}")
+        logger.info(f"Téléchargement du fichier en cours : {complete_path}")
         download_hubeau_AURA_mois(annee_mois,grandeur)
-        logging.info(f"Téléchargement du fichier terminé : {complete_path}")
+        logger.info(f"Téléchargement du fichier terminé : {complete_path}")
 
 
 def download_hubeau_AURA_mois(annee_mois : str, grandeur : str):

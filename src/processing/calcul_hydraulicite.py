@@ -87,7 +87,7 @@ def calcul_hydraulicite_mensuel(annee_mois: str, code_sandre: str):
 
     chemin_save = utils.get_path_hydraulicite(code_sandre,annee_mois)
     df_final.to_csv(chemin_save, index=False)
-    logging.info(f"Fichier sauvegardé dans {chemin_save}.")
+    logger.info(f"Fichier sauvegardé dans {chemin_save}.")
 
 def get_qmm(code_sandre:str, date_mois:str) -> pd.DataFrame:
     """
@@ -141,7 +141,7 @@ def calcule_QmM_moyen_historic(code_sandre:str):
     Utilise DuckDB pour le calcul vectorisé (remplace la boucle station × mois).
     :param code_sandre: Le code Sandre de la liste à calculer la moyenne.
     """
-    logging.info(f"Calcul du QmM moyen historique - {code_sandre}")
+    logger.info(f"Calcul du QmM moyen historique - {code_sandre}")
 
     # S'assurer que les données nettoyées historiques existent.
     clean.ensure_historic_cleaned(code_sandre, "QmM")
@@ -169,7 +169,7 @@ def calcule_QmM_moyen_historic(code_sandre:str):
         encoding="utf-8"
     )
 
-    logging.info(f"\nCSV sauvegardé : {output_file}")
+    logger.info(f"\nCSV sauvegardé : {output_file}")
 
 def ensure_QmM_moyen_historic_calculated(code_sandre):
     """

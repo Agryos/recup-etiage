@@ -44,7 +44,7 @@ def get_all_stations(code_sandre:str) -> pd.DataFrame:
     :param code_sandre: code_sandre
     :return: Un dataframe contenant toute les données au même format que les extractions Hubeau
     """
-    logging.info("Récupération du df pour le calcul de tous les VCN3.")
+    logger.info("Récupération du df pour le calcul de tous les VCN3.")
     clean.ensure_historic_cleaned(code_sandre, "QmnJ")
     all_df = []
     for date in pd.date_range("1990-12-01","2020-12-01", freq="MS"):
@@ -53,7 +53,7 @@ def get_all_stations(code_sandre:str) -> pd.DataFrame:
         df = get_qmnj(code_sandre, annee_mois)["code_station"].drop_duplicates()
         all_df.append(df)
     df_all_station = pd.concat(all_df, ignore_index=True)
-    logging.info("df de toutes les stations récupéré.")
+    logger.info("df de toutes les stations récupéré.")
     return df_all_station.drop_duplicates()
 
 def get_df_moyenne_glissante(annee_mois:str, code_sandre:str):

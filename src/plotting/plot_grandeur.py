@@ -78,7 +78,7 @@ def create_geojson_from_path(chemin_donees_csv:Path, output_path: Path, annee_mo
         driver="GeoJSON"
     )
 
-    logging.info(f"GeoJSON créé : {output_geojson}")
+    logger.info(f"GeoJSON créé : {output_geojson}")
 
 def create_geojson_from_stations(code_sandre:str|None=None, annee_mois:str|None=None):
     """
@@ -128,7 +128,7 @@ def create_geojson_from_stations(code_sandre:str|None=None, annee_mois:str|None=
         index=False,
     )
 
-    logging.info(f"GeoJSON créé : {output_geojson}")
+    logger.info(f"GeoJSON créé : {output_geojson}")
 
 def create_geojson_from_sites(code_sandre:str|None=None):
     """
@@ -176,7 +176,7 @@ def create_geojson_from_sites(code_sandre:str|None=None):
         driver="GeoJSON"
     )
 
-    logging.info(f"GeoJSON créé : {output_geojson}")
+    logger.info(f"GeoJSON créé : {output_geojson}")
 
 def print_results(res: dict) -> None:
     logger.info("=" * 65)
