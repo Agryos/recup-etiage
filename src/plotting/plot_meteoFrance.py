@@ -37,13 +37,25 @@ def to_lambert2_geodataframe(data_freq:MeteoFranceDataType, df_to_convert:pd.Dat
 def clip_with_distance(gdf_to_clip : gpd.GeoDataFrame, clip_mask:gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """
     Clip le geoDataFrame avec le clip_mask en utilisant une distance pour prendre les contours.
+    Utilise un index spatial (R-Tree) pour éviter le calcul de distance point par point.
     :param gdf_to_clip: Le GeoDataFrame a découper.
     :param clip_mask: Le Masque de découpage
     :return: Un GeoDataFrame Découpé.
     """
     if len(clip_mask) > 1:
         logger.warning("Auscour ascour clip_mask a plusieurs géométrie.........")
-    return gdf_to_clip[gdf_to_clip.geometry.distance(clip_mask.geometry.iloc[0]) < 7000]
+
+    from shapely.strtree import STRtree
+
+    # Buffer le polygone de 7km : un point est à < 7000m du polygone
+    # si et seulement s'il est dans le buffer de 7km.
+    buffer = clip_mask.geometry.iloc[0].buffer(7000)
+
+    # Index spatial R-Tree sur les points (O(n log n) au lieu de O(n × complexité)).
+    tree = STRtree(gdf_to_clip.geometry)
+    indices = tree.query(buffer, predicate="intersects")
+
+    return gdf_to_clip.iloc[indices]
 
 def plot_geojson_from_lambert2(output_path:Path, gdf_ready: gpd.GeoDataFrame):
     """
