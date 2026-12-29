@@ -10,9 +10,19 @@ os.makedirs(OUTPUT_DIR / "logs", exist_ok=True)
 
 def suppress_noisy_loggers():
     """
-    Supprime les logs verbeux des bibliothèques tierces (Hub'Eau API, urllib3, etc.)
-    pour ne garder que les messages du projet.
+    Supprime les logs verbeux et les warnings des bibliothèques tierces
+    (Hub'Eau API, urllib3, etc.) pour ne garder que les messages du projet.
     """
+    import warnings
+
+    # Supprimer les warnings Python (UserWarning, InsecureRequestWarning, etc.)
+    warnings.filterwarnings("ignore", module="cl_hubeau")
+    warnings.filterwarnings("ignore", module="urllib3")
+    warnings.filterwarnings("ignore", module="niquests")
+    warnings.filterwarnings("ignore", category=UserWarning)
+    warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+    # Supprimer les logs verbeux
     noisy_loggers = [
         "cl_hubeau",
         "urllib3",
