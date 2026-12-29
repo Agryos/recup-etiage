@@ -8,7 +8,7 @@ import logging
 from functools import cache
 import src.utils.utils_file as utils_file
 from src.config.paths import OUTPUT_DIR
-from src.config.logging_config import setup_logger
+from src.config.logging_config import setup_logger, suppress_noisy_loggers
 
 # Initialiser le logger
 logger = setup_logger(name="clean")
@@ -189,11 +189,26 @@ def ensure_all_cleaned_up_to_now(code_reseau_sandre: str, grandeur: str):
         start_date = "1990-12-01"
     now = datetime.now()
     end_date = now.replace(day=1)
+
+    # Identifier les mois manquants
+    mois_manquants = []
     for date in pd.date_range(start_date, end_date, freq="MS"):
         annee_mois = date.strftime("%Y-%m")
         chemin_fichier_clean_mensuel = utils.get_path_clean_csv(code_reseau_sandre, annee_mois, grandeur)
         if not chemin_fichier_clean_mensuel.exists():
+            mois_manquants.append(annee_mois)
+
+    if not mois_manquants:
+        return
+
+    # Supprimer les logs verbeux de l'API Hub'Eau pendant le téléchargement
+    suppress_noisy_loggers()
+    logger.info(f"Téléchargement de {len(mois_manquants)} mois de données manquantes...")
+
+    with tqdm(total=len(mois_manquants), desc=f"Téléchargement {grandeur}", unit="mois") as pbar:
+        for annee_mois in mois_manquants:
             ensure_single_month_cleaned(annee_mois, code_reseau_sandre, grandeur)
+            pbar.update(1)
 
 
 if __name__ == "__main__":

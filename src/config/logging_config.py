@@ -7,6 +7,23 @@ from src.config.paths import OUTPUT_DIR
 # Créer le dossier logs s'il n'existe pas
 os.makedirs(OUTPUT_DIR / "logs", exist_ok=True)
 
+
+def suppress_noisy_loggers():
+    """
+    Supprime les logs verbeux des bibliothèques tierces (Hub'Eau API, urllib3, etc.)
+    pour ne garder que les messages du projet.
+    """
+    noisy_loggers = [
+        "cl_hubeau",
+        "urllib3",
+        "requests",
+        "niquests",
+        "datagouv",
+        "utils_proxy",
+    ]
+    for name in noisy_loggers:
+        logging.getLogger(name).setLevel(logging.ERROR)
+
 def setup_logger(name: str = "app", log_file: str = OUTPUT_DIR/"logs/app.log", level: int = logging.INFO) -> logging.Logger:
     """
     Configure et retourne un logger avec :
