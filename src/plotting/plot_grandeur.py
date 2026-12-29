@@ -370,7 +370,6 @@ def generate_raster_from_hydraulicite_geojson(geojson_path: Path, output_path: P
             titre,
             True
         )
-        logger.info(f"Raster hydraulicité généré : {output_path}")
     except Exception as e:
         logger.error(f"Erreur lors de la génération du raster hydraulicité : {e}")
         raise
@@ -410,7 +409,6 @@ def generate_raster_from_periode_de_retour_geojson(geojson_path: Path, output_pa
             titre,
             True
         )
-        logger.info(f"Raster periode de retour généré : {output_path}")
     except Exception as e:
         logger.error(f"Erreur lors de la génération du raster periode de retour : {e}")
         raise

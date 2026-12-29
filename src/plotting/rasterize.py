@@ -441,8 +441,6 @@ def rasterize_geodataframe_geographiv_zone(
         no_interpolation (bool): Si True, crée une carte de points sans interpolation (défaut: False).
         geojson_to_draw (gpd.GeoDataFrame, optional): GeoDataFrame supplémentaire à dessiner sur la carte (ex: limites de départements).
     """
-    logger.info(f"Rasterisation commencée pour {unit_to_rasterize} dans la zone {code_zone} ({geographic_zone}).")
-
     # Vérifier que le GeoDataFrame contient la colonne de valeur
     if unit_to_rasterize not in geodataframe.columns:
         logger.error(f"La colonne {unit_to_rasterize} n'existe pas dans le GeoDataFrame.")
@@ -534,7 +532,6 @@ def rasterize_geodataframe_geographiv_zone(
         no_interpolation=no_interpolation
     )
 
-    logger.info(f"Rasterisation terminée pour {unit_to_rasterize} dans la zone {code_zone} ({geographic_zone}).")
 
 
 if __name__ == "__main__":
