@@ -44,6 +44,13 @@ recup-etiage/
 
 > **Note** : DuckDB utilise des instructions AVX2. Sur un serveur sans AVX2, le programme crash avec `Illegal instruction`. Utiliser la branche `no-duckDB/old-no-duck-db` dans ce cas.
 
+#### Quand utiliser `no-duckDB/old-no-duck-db` ?
+
+- **Serveur de production sans AVX2** : si le serveur où tourne le programme régulièrement (ex. serveur de stage) ne supporte pas AVX2, basculer sur cette branche.
+- **Vérifier le support AVX2** : `grep -o 'avx2' /proc/cpuinfo | head -1` (si vide, pas de support).
+- **Synchronisation** : les optimisations non-DuckDB (R-Tree, logs, téléchargement ciblé) sont présentes sur les deux branches. Seuls les calculs VCN3/hydraulicité diffèrent (DuckDB vs Pandas).
+- **Ne pas merger** les deux branches : elles sont maintenues en parallèle. Les changements communs (logs, IO, plotting) doivent être appliqués sur les deux.
+
 ## 3. Lancer le programme
 
 ```bash
