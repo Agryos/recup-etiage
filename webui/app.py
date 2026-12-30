@@ -7,15 +7,16 @@ Points d'entrée :
 - ``/api/jobs`` : création / liste / statut / annulation de jobs.
 - ``/api/jobs/{id}/events`` : flux SSE des logs d'un job en temps réel.
 
-Lancement (depuis la racine du projet, dans le venv) :
-    python -m webui.app
+Lancement :
+- Mode développement : ``python webui_main.py`` (ou ``python -m webui.app``).
+- Mode compilé : exécutable généré depuis ``webui_main.py`` (PyInstaller).
 """
 
 import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,9 +25,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .job_manager import job_manager
+from .runner import get_main_runner, get_static_dir
 from .schema import build_commands, build_types_schema
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = get_static_dir()
 
 app = FastAPI(title="Recup-Etiage WebUI", version="1.0")
 
@@ -44,6 +46,18 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 class JobRequest(BaseModel):
     type: str
     params: dict
+
+
+def _resolve_runner() -> Tuple[str, Optional[str]]:
+    """Résout l'exécutable de génération pour les jobs.
+
+    Convertit l'absence de ``main.bin`` (mode compilé) en erreur HTTP 500 avec
+    un message lisible, plutôt qu'une exception interne.
+    """
+    try:
+        return get_main_runner()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 # ----------------------------------------------------------------------------
@@ -80,8 +94,9 @@ async def preview_command(req: JobRequest):
     schema = build_types_schema()
     if req.type not in schema:
         raise HTTPException(status_code=400, detail=f"Type inconnu : {req.type}")
+    py, script = _resolve_runner()
     try:
-        commands = build_commands(req.type, req.params)
+        commands = build_commands(req.type, req.params, python_executable=py, main_script=script)
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"Paramètres invalides : {exc}")
     return {"commands": [" ".join(c) for c in commands]}
@@ -96,8 +111,9 @@ async def create_job(req: JobRequest):
     schema = build_types_schema()
     if req.type not in schema:
         raise HTTPException(status_code=400, detail=f"Type inconnu : {req.type}")
+    py, script = _resolve_runner()
     try:
-        commands = build_commands(req.type, req.params)
+        commands = build_commands(req.type, req.params, python_executable=py, main_script=script)
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"Paramètres invalides : {exc}")
     label = schema[req.type]["label"]
