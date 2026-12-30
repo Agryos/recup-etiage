@@ -49,19 +49,30 @@ def get_base_dir() -> Path:
 def get_static_dir() -> Path:
     """Dossier des fichiers statiques (HTML/CSS/JS).
 
-    En mode compilé, les fichiers statiques sont embarqués dans l'exécutable
-    (voir ``--add-data``) et extraits dans ``sys._MEIPASS`` ; on les cherche
-    donc là. En mode développement, ils sont dans ``webui/static``.
+    Retourne le premier emplacement existant parmi les candidats :
+
+    - ``sys._MEIPASS/webui/static`` : fichiers embarqués via ``--add-data``
+      (mode compilé) ;
+    - ``<base>/webui/static`` : dossier placé à côté de l'exécutable ;
+    - ``webui/static`` relatif au module : mode développement.
+
+    Si aucun emplacement n'existe, retourne le premier candidat, pour que le
+    message d'erreur au démarrage pointe sur un chemin cohérent.
 
     :return: le chemin du dossier statique.
     """
+    candidats: list[Path] = []
     if is_frozen():
         meipass = getattr(sys, "_MEIPASS", None)
         if meipass:
-            return Path(meipass) / "webui" / "static"
-        # Repli si _MEIPASS est absent (ne devrait pas arriver sous PyInstaller).
-        return get_base_dir() / "webui" / "static"
-    return Path(__file__).resolve().parent / "static"
+            candidats.append(Path(meipass) / "webui" / "static")
+        candidats.append(get_base_dir() / "webui" / "static")
+    candidats.append(Path(__file__).resolve().parent / "static")
+
+    for candidat in candidats:
+        if candidat.is_dir():
+            return candidat
+    return candidats[0]
 
 
 def get_main_runner() -> Tuple[str, Optional[str]]:

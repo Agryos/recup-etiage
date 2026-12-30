@@ -17,13 +17,34 @@ Options de lancement (variables d'environnement) :
 """
 
 import os
+import sys
 
 from src.config.logging_config import setup_logger, suppress_noisy_loggers
 from src.config.paths import OUTPUT_DIR
 from webui.app import app
-from webui.runner import get_main_runner, is_frozen
+from webui.runner import get_main_runner, get_static_dir, is_frozen
 
 logger = setup_logger(name="webui_main", log_file=OUTPUT_DIR / "logs" / "webui.log")
+
+
+def _check_static_dir() -> None:
+    """Vérifie que l'interface web est bien présente, sinon erreur claire.
+
+    En mode compilé, les fichiers statiques doivent être embarqués à la
+    compilation (``--add-data``) ou placés à côté de l'exécutable. S'ils sont
+    absents, on arrête le démarrage avec un message actionnable plutôt qu'un
+    traceback opaque (ou un serveur qui démarre avec un frontend cassé).
+    """
+    index = get_static_dir() / "index.html"
+    if index.is_file():
+        return
+    logger.error(f"Interface web introuvable : {index} n'existe pas.")
+    logger.error(
+        "À la compilation, embarquez les fichiers statiques avec "
+        '--add-data "webui/static:webui/static" (séparateur ";" sous Windows), '
+        "ou placez le dossier webui/static à côté de l'exécutable."
+    )
+    sys.exit(1)
 
 
 def _check_generation_executable() -> None:
@@ -46,6 +67,7 @@ def _check_generation_executable() -> None:
 def main() -> None:
     """Lance le serveur WebUI."""
     suppress_noisy_loggers()
+    _check_static_dir()
     _check_generation_executable()
 
     host = os.environ.get("WEBUI_HOST", "127.0.0.1")

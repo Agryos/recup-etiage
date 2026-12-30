@@ -54,12 +54,26 @@ class TestModeCompile:
             assert runner.get_base_dir() == tmp_path.resolve()
 
     def test_get_static_dir_meipass(self, tmp_path):
+        # Le dossier embarqué (via --add-data) est trouvé en premier.
         meipass = tmp_path / "_internal"
+        static = meipass / "webui" / "static"
+        static.mkdir(parents=True)
         exe = tmp_path / "webui.bin"
         with patch.object(sys, "frozen", True, create=True), \
              patch.object(sys, "executable", str(exe)), \
              patch.object(sys, "_MEIPASS", str(meipass), create=True):
-            assert runner.get_static_dir() == meipass / "webui" / "static"
+            assert runner.get_static_dir() == static
+
+    def test_get_static_dir_repli_dossier_exe(self, tmp_path):
+        # Si le dossier embarqué est absent, on retombe sur celui à côté de l'exe.
+        meipass = tmp_path / "_internal"  # pas de webui/static ici
+        static = tmp_path / "webui" / "static"
+        static.mkdir(parents=True)
+        exe = tmp_path / "webui.bin"
+        with patch.object(sys, "frozen", True, create=True), \
+             patch.object(sys, "executable", str(exe)), \
+             patch.object(sys, "_MEIPASS", str(meipass), create=True):
+            assert runner.get_static_dir() == static.resolve()
 
     def test_get_main_runner_trouve_main_bin(self, tmp_path):
         exe = tmp_path / "webui.bin"
