@@ -47,6 +47,13 @@ class TestModeCompile:
              patch.object(sys, "executable", str(tmp_path / "webui.bin")):
             assert runner.is_frozen() is True
 
+    def test_is_frozen_nuitka(self, tmp_path):
+        # Nuitka : sys.frozen absent, mais sys.executable est le binaire de
+        # l'application (pas un interpréteur python) -> considéré compilé.
+        exe = tmp_path / "webui_main.bin"
+        with patch.object(sys, "executable", str(exe)):
+            assert runner.is_frozen() is True
+
     def test_get_base_dir_dossier_exe(self, tmp_path):
         exe = tmp_path / "webui.bin"
         with patch.object(sys, "frozen", True, create=True), \

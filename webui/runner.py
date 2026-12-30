@@ -25,11 +25,20 @@ _MAIN_EXECUTABLE_NAMES = ("main.bin", "main.exe", "main")
 
 
 def is_frozen() -> bool:
-    """Indique si le code tourne dans un exécutable compilé (PyInstaller).
+    """Indique si le code tourne dans un binaire compilé (PyInstaller, Nuitka, …).
 
-    :return: ``True`` si l'application est gelée (compilée), ``False`` sinon.
+    - **PyInstaller** pose ``sys.frozen``.
+    - **Nuitka** (et d'autres) ne le posent pas, mais ``sys.executable`` pointe
+      alors vers l'exécutable de l'application (ex. ``webui_main.bin``) et non
+      vers un interpréteur Python. On s'en sert donc comme second indicateur.
+
+    :return: ``True`` si l'application est compilée, ``False`` en mode dev.
     """
-    return bool(getattr(sys, "frozen", False))
+    if getattr(sys, "frozen", False):
+        return True
+    # Nuitka et autres : sys.executable est l'exécutable de l'app, pas un python.
+    exe_name = Path(sys.executable).name.lower()
+    return not exe_name.startswith("python")
 
 
 def get_base_dir() -> Path:

@@ -195,10 +195,11 @@ Exemple : `WEBUI_PORT=9000 python webui_main.py`
 > Pour l'exposer au réseau, passez `WEBUI_HOST=0.0.0.0` — à faire uniquement
 > sur un réseau de confiance, l'API ne comporte pas d'authentification.
 
-## Compilation en exécutable (PyInstaller)
+## Compilation en exécutable
 
-`webui_main.py` est conçu pour être compilé avec **PyInstaller** en un
-exécutable autonome, sans Python installé sur la machine cible.
+`webui_main.py` est conçu pour être compilé en un exécutable autonome, sans
+Python installé sur la machine cible. Deux outils sont supportés : **Nuitka**
+et **PyInstaller**.
 
 ### Principe
 
@@ -207,27 +208,52 @@ La WebUI sert l'interface et l'API, et délègue les jobs de génération à un
 exécutables doivent être placés **dans le même dossier** :
 
 ```
-dossier/
+webui_main.dist/
 ├── webui_main.bin   # exécutable de la WebUI (serveur)
 ├── main.bin         # exécutable de génération (compilé depuis main.py)
-└── _internal/       # dépendances embarquées (généré par PyInstaller)
+├── webui/static/    # interface embarquée (HTML/CSS/JS)
+└── ...              # dépendances embarquées
 ```
 
-En mode compilé, la WebUI détecte automatiquement qu'elle est « gelée »
-(`sys.frozen`) et :
-- sert les fichiers statiques depuis l'emplacement d'extraction
-  (`sys._MEIPASS`) ;
+En mode compilé, la WebUI détecte automatiquement qu'elle est compilée
+(`sys.frozen` sous PyInstaller, ou `sys.executable` pointant vers un binaire
+non-Python sous Nuitka) et :
+- sert les fichiers statiques depuis le dossier de l'exécutable ;
 - lance les jobs avec `main.bin` au lieu de `python main.py`.
 
-### Étapes
+### Avec Nuitka
 
 1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
+
+   ```bash
+   python -m nuitka main.py --mode=standalone
+   ```
+
+2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
+
+   ```bash
+   python -m nuitka webui_main.py --mode=standalone \
+       --include-data-dir=webui/static=webui/static
+   ```
+
+   `--include-data-dir=webui/static=webui/static` embarque l'interface
+   (HTML/CSS/JS) dans le dossier de sortie.
+
+3. **Assembler le dossier** : dans `webui_main.dist/`, placer `main.bin`
+   (et ses dépendances) **à côté** de `webui_main.bin`.
+
+4. **Lancer** `webui_main.dist/webui_main.bin`, puis ouvrir
+   **http://127.0.0.1:8000**.
+
+### Avec PyInstaller
+
+1. **Compiler `main.py`** :
 
    ```bash
    pyinstaller --onedir --name main main.py
    ```
 
-2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
+2. **Compiler la WebUI** :
 
    ```bash
    # Linux / macOS (séparateur de --add-data : :)
@@ -241,12 +267,8 @@ En mode compilé, la WebUI détecte automatiquement qu'elle est « gelée »
        webui_main.py
    ```
 
-   `--add-data "webui/static:webui/static"` embarque l'interface (HTML/CSS/JS)
-   dans l'exécutable.
-
-3. **Assembler le dossier** : dans le dossier de sortie (`dist/webui_main/`),
-   placer `main.bin` (et son dossier de dépendances) **à côté** de
-   `webui_main.bin`.
+3. **Assembler le dossier** : dans le dossier de sortie, placer `main.bin`
+   (et son dossier de dépendances) **à côté** de `webui_main.bin`.
 
 4. **Lancer** `webui_main.bin`, puis ouvrir **http://127.0.0.1:8000**.
 
@@ -259,7 +281,9 @@ Au démarrage, la WebUI loggue l'exécutable de génération qu'elle a trouvé :
 ```
 
 Si `main.bin` est absent, un avertissement est émis et les jobs renvoient une
-erreur lisible (HTTP 500) au lieu de planter le serveur.
+erreur lisible (HTTP 500) au lieu de planter le serveur. Si l'interface
+(`webui/static/index.html`) est absente, le démarrage s'arrête avec un message
+clair.
 
 > **Note** : les chemins de sortie (`output/`, `data/`) de `main.bin` sont
 > déterminés par la compilation de `main.py` (voir `src/config/paths.py`).
