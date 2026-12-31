@@ -294,6 +294,32 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 > architecture, compréhension du code et API — dans
 > [`webui/README.md`](webui/README.md).
 
+#### Compilation en exécutable (Nuitka)
+
+Pour générer des exécutables autonomes (sans Python installé sur la machine
+cible), compilez avec Nuitka depuis le venv :
+
+```bash
+# Exécutable de génération (main.bin)
+python -m nuitka main.py --mode=standalone \
+    --include-package=src \
+    --disable-plugins=anti-bloat \
+    --enable-plugin=tk-inter
+
+# Exécutable de la WebUI (webui_main.bin)
+python -m nuitka webui_main.py --mode=standalone \
+    --include-data-dir=webui/static=webui/static
+```
+
+- `--include-package=src` : bundle le package local `src` (namespace package,
+  Nuitka ne le détecte pas sinon).
+- `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
+  `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
+- `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
+
+Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`
+(dans `webui_main.dist/`) : la WebUI lance les jobs via `main.bin`.
+
 ---
 
 ## 🗂️ Fichiers de Configuration et Données Personnalisées

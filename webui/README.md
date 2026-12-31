@@ -226,8 +226,15 @@ non-Python sous Nuitka) et :
 1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
 
    ```bash
-   python -m nuitka main.py --mode=standalone
+   python -m nuitka main.py --mode=standalone \
+       --include-package=src \
+       --disable-plugins=anti-bloat \
+       --enable-plugin=tk-inter
    ```
+
+   `--include-package=src` bundle le package local (namespace package) et
+   `--disable-plugins=anti-bloat` inclut tous les modules (pandas, matplotlib,
+   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
 
 2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
 
