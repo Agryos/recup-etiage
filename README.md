@@ -299,26 +299,20 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 Pour générer des exécutables autonomes (sans Python installé sur la machine
 cible), compilez avec Nuitka depuis le venv.
 
-**Étape 0 — patcher numpy (une fois, ou après chaque `pip install numpy`) :**
-
-Le compilateur Nuitka (4.5) crash sur une ligne de
-`numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
-C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la suite
-de tests de numpy elle-même. Le script le remplace par des valeurs statiques
-sûres (idempotent) :
-
-```bash
-python scripts/patch_numpy_for_nuitka.py
-```
-
-**Étape 1 — compiler :**
+> **Note numpy** : le compilateur Nuitka (4.5) crash sur une ligne de
+> `numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
+> C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la suite
+> de tests de numpy elle-même. Le plugin `scripts/nuitka_plugin_numpy_fix.py`
+> le remplace par des valeurs statiques sûres, **en mémoire** (sans toucher au
+> fichier numpy installé, donc sans réinstaller après un `pip install numpy`).
 
 ```bash
 # Exécutable de génération (main.bin)
 python -m nuitka main.py --mode=standalone \
     --include-package=src \
     --disable-plugins=anti-bloat \
-    --enable-plugin=tk-inter
+    --enable-plugin=tk-inter \
+    --user-plugin=scripts/nuitka_plugin_numpy_fix.py
 
 # Exécutable de la WebUI (webui_main.bin)
 python -m nuitka webui_main.py --mode=standalone \
@@ -329,7 +323,14 @@ python -m nuitka webui_main.py --mode=standalone \
   Nuitka ne le détecte pas sinon).
 - `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
+- `--user-plugin=scripts/nuitka_plugin_numpy_fix.py` : contourne le crash Nuitka
+  sur numpy (voir note ci-dessus).
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
+
+> **Fallback** : si le plugin ne fonctionne pas (changement d'API Nuitka),
+> patcher directement le fichier numpy :
+> `python scripts/patch_numpy_for_nuitka.py` (idempotent, à relancer après
+> chaque `pip install numpy`).
 
 Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`
 (dans `webui_main.dist/`) : la WebUI lance les jobs via `main.bin`.
