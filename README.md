@@ -299,12 +299,16 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 Pour générer des exécutables autonomes (sans Python installé sur la machine
 cible), compilez avec Nuitka depuis le venv.
 
-> **Note numpy** : le compilateur Nuitka (4.5) crash sur une ligne de
-> `numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
-> C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la suite
-> de tests de numpy elle-même. Le plugin `scripts/nuitka_plugin_numpy_fix.py`
-> le remplace par des valeurs statiques sûres, **en mémoire** (sans toucher au
-> fichier numpy installé, donc sans réinstaller après un `pip install numpy`).
+> **Note plugins tiers** : le compilateur Nuitka (4.5) bute sur certains
+> packages tiers. Le plugin `scripts/nuitka_plugin_compat_fixes.py` les corrige
+> **en mémoire** (sans toucher aux fichiers installés, donc sans réinstaller
+> après un `pip install`). Corrections actuelles :
+> - `numpy.testing._private.utils` : crash du compilateur sur
+>   `importlib.metadata.distribution()` (bug Nuitka, code utilisé uniquement
+>   par la suite de tests de numpy) → remplacé par des valeurs statiques sûres.
+> - `dotenv.main` (python-dotenv) : `find_dotenv` ne détecte pas le mode
+>   compilé (Nuitka ne set pas `sys.frozen`) → détection complétée via le nom
+>   de `sys.executable`.
 
 ```bash
 # Exécutable de génération (main.bin)
@@ -312,7 +316,7 @@ python -m nuitka main.py --mode=standalone \
     --include-package=src \
     --disable-plugins=anti-bloat \
     --enable-plugin=tk-inter \
-    --user-plugin=scripts/nuitka_plugin_numpy_fix.py
+    --user-plugin=scripts/nuitka_plugin_compat_fixes.py
 
 # Exécutable de la WebUI (webui_main.bin)
 python -m nuitka webui_main.py --mode=standalone \
@@ -323,8 +327,8 @@ python -m nuitka webui_main.py --mode=standalone \
   Nuitka ne le détecte pas sinon).
 - `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
-- `--user-plugin=scripts/nuitka_plugin_numpy_fix.py` : contourne le crash Nuitka
-  sur numpy (voir note ci-dessus).
+- `--user-plugin=scripts/nuitka_plugin_compat_fixes.py` : corrige les bugs
+  Nuitka sur les packages tiers (voir note ci-dessus).
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
 
 > **Fallback** : si le plugin ne fonctionne pas (changement d'API Nuitka),

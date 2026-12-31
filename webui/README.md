@@ -223,12 +223,12 @@ non-Python sous Nuitka) et :
 
 ### Avec Nuitka
 
-> **Note numpy** : le compilateur Nuitka (4.5) crash sur une ligne de
-> `numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
-> C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la suite
-> de tests de numpy elle-même. Le plugin `scripts/nuitka_plugin_numpy_fix.py`
-> le remplace par des valeurs statiques sûres, **en mémoire** (sans toucher au
-> fichier numpy installé).
+> **Note plugins tiers** : le compilateur Nuitka (4.5) bute sur certains
+> packages tiers. Le plugin `scripts/nuitka_plugin_compat_fixes.py` les corrige
+> **en mémoire** (sans toucher aux fichiers installés). Corrections :
+> `numpy.testing._private.utils` (crash du compilateur sur
+> `importlib.metadata.distribution()`) et `dotenv.main` (python-dotenv ne
+> détecte pas le mode compilé, Nuitka ne set pas `sys.frozen`).
 
 1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
 
@@ -237,13 +237,13 @@ non-Python sous Nuitka) et :
        --include-package=src \
        --disable-plugins=anti-bloat \
        --enable-plugin=tk-inter \
-       --user-plugin=scripts/nuitka_plugin_numpy_fix.py
+       --user-plugin=scripts/nuitka_plugin_compat_fixes.py
    ```
 
    `--include-package=src` bundle le package local (namespace package),
    `--disable-plugins=anti-bloat` inclut tous les modules (pandas, matplotlib,
-   `rasterio.serde`, …), et `--user-plugin=...` contourne le crash Nuitka sur
-   numpy (voir note ci-dessus).
+   `rasterio.serde`, …), et `--user-plugin=...` corrige les bugs Nuitka sur les
+   packages tiers (voir note ci-dessus).
 
    > **Fallback** : si le plugin ne fonctionne pas, patcher le fichier numpy :
    > `python scripts/patch_numpy_for_nuitka.py` (idempotent, à relancer après
