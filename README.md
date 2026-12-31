@@ -297,15 +297,28 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 #### Compilation en exécutable (Nuitka)
 
 Pour générer des exécutables autonomes (sans Python installé sur la machine
-cible), compilez avec Nuitka depuis le venv :
+cible), compilez avec Nuitka depuis le venv.
+
+**Étape 0 — patcher numpy (une fois, ou après chaque `pip install numpy`) :**
+
+Le compilateur Nuitka (4.5) crash sur une ligne de
+`numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
+C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la suite
+de tests de numpy elle-même. Le script le remplace par des valeurs statiques
+sûres (idempotent) :
+
+```bash
+python scripts/patch_numpy_for_nuitka.py
+```
+
+**Étape 1 — compiler :**
 
 ```bash
 # Exécutable de génération (main.bin)
 python -m nuitka main.py --mode=standalone \
     --include-package=src \
     --disable-plugins=anti-bloat \
-    --enable-plugin=tk-inter \
-    --nofollow-import-to=numpy.testing
+    --enable-plugin=tk-inter
 
 # Exécutable de la WebUI (webui_main.bin)
 python -m nuitka webui_main.py --mode=standalone \
@@ -316,8 +329,6 @@ python -m nuitka webui_main.py --mode=standalone \
   Nuitka ne le détecte pas sinon).
 - `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
-- `--nofollow-import-to=numpy.testing` : évite un crash du compilateur Nuitka
-  sur ce module de test de numpy (inutile pour le programme).
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
 
 Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`

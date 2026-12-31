@@ -223,20 +223,30 @@ non-Python sous Nuitka) et :
 
 ### Avec Nuitka
 
+0. **Patcher numpy** (une fois, ou après chaque `pip install numpy`) :
+
+   Le compilateur Nuitka (4.5) crash sur une ligne de
+   `numpy/testing/_private/utils.py` (`importlib.metadata.distribution()`).
+   C'est un bug de Nuitka, pas de numpy. Ce code n'est utilisé que par la
+   suite de tests de numpy elle-même. Le script le remplace par des valeurs
+   statiques sûres (idempotent) :
+
+   ```bash
+   python scripts/patch_numpy_for_nuitka.py
+   ```
+
 1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
 
    ```bash
    python -m nuitka main.py --mode=standalone \
        --include-package=src \
        --disable-plugins=anti-bloat \
-       --enable-plugin=tk-inter \
-       --nofollow-import-to=numpy.testing
+       --enable-plugin=tk-inter
    ```
 
    `--include-package=src` bundle le package local (namespace package),
    `--disable-plugins=anti-bloat` inclut tous les modules (pandas, matplotlib,
-   `rasterio.serde`, …), et `--nofollow-import-to=numpy.testing` évite un crash
-   du compilateur sur ce module de test (inutile pour le programme).
+   `rasterio.serde`, …).
 
 2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
 
