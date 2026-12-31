@@ -235,15 +235,18 @@ non-Python sous Nuitka) et :
    ```bash
    python -m nuitka main.py --mode=standalone \
        --include-package=src \
+       --include-package=rasterio \
        --disable-plugins=anti-bloat \
        --enable-plugin=tk-inter \
        --user-plugin=scripts/nuitka_plugin_compat_fixes.py
    ```
 
    `--include-package=src` bundle le package local (namespace package),
-   `--disable-plugins=anti-bloat` inclut tous les modules (pandas, matplotlib,
-   `rasterio.serde`, …), et `--user-plugin=...` corrige les bugs Nuitka sur les
-   packages tiers (voir note ci-dessus).
+   `--include-package=rasterio` force l'inclusion de tous les modules Python de
+   `rasterio` (beaucoup sont importés par ses C extensions, dans des `.pyx` que
+   Nuitka ne parse pas), `--disable-plugins=anti-bloat` inclut tous les modules
+   (pandas, matplotlib, …), et `--user-plugin=...` corrige les bugs Nuitka sur
+   les packages tiers (voir note ci-dessus).
 
    > **Fallback** : si le plugin ne fonctionne pas, patcher le fichier numpy :
    > `python scripts/patch_numpy_for_nuitka.py` (idempotent, à relancer après

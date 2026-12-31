@@ -314,6 +314,7 @@ cible), compilez avec Nuitka depuis le venv.
 # Exécutable de génération (main.bin)
 python -m nuitka main.py --mode=standalone \
     --include-package=src \
+    --include-package=rasterio \
     --disable-plugins=anti-bloat \
     --enable-plugin=tk-inter \
     --user-plugin=scripts/nuitka_plugin_compat_fixes.py
@@ -325,8 +326,12 @@ python -m nuitka webui_main.py --mode=standalone \
 
 - `--include-package=src` : bundle le package local `src` (namespace package,
   Nuitka ne le détecte pas sinon).
+- `--include-package=rasterio` : force l'inclusion de tous les modules Python
+  de `rasterio`. Beaucoup sont importés par ses C extensions (dans des `.pyx`
+  que Nuitka ne parse pas, ex. `rasterio.serde`) — sans ça, ils manquent au
+  runtime.
 - `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
-  `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
+  …) — sans ça, des modules manquent au runtime.
 - `--user-plugin=scripts/nuitka_plugin_compat_fixes.py` : corrige les bugs
   Nuitka sur les packages tiers (voir note ci-dessus).
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
