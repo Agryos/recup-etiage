@@ -304,7 +304,8 @@ cible), compilez avec Nuitka depuis le venv :
 python -m nuitka main.py --mode=standalone \
     --include-package=src \
     --disable-plugins=anti-bloat \
-    --enable-plugin=tk-inter
+    --enable-plugin=tk-inter \
+    --nofollow-import-to=numpy.testing
 
 # Exécutable de la WebUI (webui_main.bin)
 python -m nuitka webui_main.py --mode=standalone \
@@ -315,6 +316,8 @@ python -m nuitka webui_main.py --mode=standalone \
   Nuitka ne le détecte pas sinon).
 - `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
+- `--nofollow-import-to=numpy.testing` : évite un crash du compilateur Nuitka
+  sur ce module de test de numpy (inutile pour le programme).
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
 
 Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`

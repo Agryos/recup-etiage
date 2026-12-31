@@ -229,12 +229,14 @@ non-Python sous Nuitka) et :
    python -m nuitka main.py --mode=standalone \
        --include-package=src \
        --disable-plugins=anti-bloat \
-       --enable-plugin=tk-inter
+       --enable-plugin=tk-inter \
+       --nofollow-import-to=numpy.testing
    ```
 
-   `--include-package=src` bundle le package local (namespace package) et
+   `--include-package=src` bundle le package local (namespace package),
    `--disable-plugins=anti-bloat` inclut tous les modules (pandas, matplotlib,
-   `rasterio.serde`, …) — sans ça, des modules manquent au runtime.
+   `rasterio.serde`, …), et `--nofollow-import-to=numpy.testing` évite un crash
+   du compilateur sur ce module de test (inutile pour le programme).
 
 2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
 
