@@ -307,6 +307,7 @@ python -m nuitka main.py --mode=standalone \
     --include-package=pandas.plotting._matplotlib \
     --include-package=pandas.core._numba.extensions \
     --include-package=urllib3.contrib.hface \
+    --include-package=pyogrio._geometry \
     --include-data-dir=data=data \
     --enable-plugin=tk-inter
 
