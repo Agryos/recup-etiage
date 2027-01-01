@@ -12,6 +12,9 @@ Options:
     --filter REGEX     N'exécuter que les commandes matchant le regex
     --dry-run          Afficher les commandes sans les exécuter
     --output FILE      Fichier de rapport (défaut: output/test_report.txt)
+    --binary           Tester le binaire compilé (main.dist/main.bin) au lieu de
+                       python main.py. Les sorties sont cherchées dans
+                       main.dist/output/ (le binaire y écrit).
 """
 import argparse
 import calendar
@@ -34,6 +37,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 COMMAND_FILE = PROJECT_ROOT / "commande_test.txt"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 VENV_PYTHON = PROJECT_ROOT / "venv" / "bin" / "python"
+# Binaire compilé Nuitka (mode --binary) : écrit dans main.dist/output/
+BINARY_PATH = PROJECT_ROOT / "main.dist" / "main.bin"
+BINARY_OUTPUT_DIR = PROJECT_ROOT / "main.dist" / "output"
 
 # Charger les variables d'environnement depuis .env
 load_dotenv(PROJECT_ROOT / ".env")
@@ -86,8 +92,12 @@ def get_current_month_dates():
     return first_day.strftime("%Y-%m-%d"), last_day.strftime("%Y-%m-%d")
 
 
-def parse_commands(filepath):
-    """Parse le fichier de commandes, remplace les placeholders, ignore commentaires."""
+def parse_commands(filepath, binary=False):
+    """Parse le fichier de commandes, remplace les placeholders, ignore commentaires.
+
+    :param binary: si True, remplace ``python main.py`` par le binaire compilé
+        (``main.dist/main.bin``) au lieu du Python du venv.
+    """
     debut, fin = get_current_month_dates()
     commands = []
     with open(filepath, encoding="utf-8") as f:
@@ -97,8 +107,11 @@ def parse_commands(filepath):
                 continue
             line = line.replace("[DEBUT MOIS ACTUEL]", debut)
             line = line.replace("[FIN MOIS ACTUEL]", fin)
-            # Remplace python par le python du venv
-            line = line.replace("python main.py", f'"{VENV_PYTHON}" main.py')
+            # Remplace python main.py par le python du venv ou le binaire compilé
+            if binary:
+                line = line.replace("python main.py", f'"{BINARY_PATH}"')
+            else:
+                line = line.replace("python main.py", f'"{VENV_PYTHON}" main.py')
             commands.append(line)
     return commands
 
@@ -380,7 +393,23 @@ def main():
                         help="URL du webhook Discord (defaut: DISCORD_WEBHOOK_URL ou valeur codee)")
     parser.add_argument("--no-notify", action="store_true",
                         help="Desactiver les notifications Discord")
+    parser.add_argument("--binary", action="store_true",
+                        help="Tester le binaire compile (main.dist/main.bin) au lieu "
+                             "de python main.py. Les sorties sont cherchees dans "
+                             "main.dist/output/.")
     args = parser.parse_args()
+
+    # Mode binaire : le binaire Nuitka calcule ROOT_DIR depuis sa position, donc
+    # il ecrit dans main.dist/output/ (pas output/ a la racine).
+    global OUTPUT_DIR
+    if args.binary:
+        if not BINARY_PATH.exists():
+            print(f"Erreur : binaire introuvable : {BINARY_PATH}")
+            print("Compilez d'abord avec Nuitka (voir section compilation du README).")
+            sys.exit(1)
+        OUTPUT_DIR = BINARY_OUTPUT_DIR
+        print(f"Mode binaire : test de {BINARY_PATH.name}")
+        print(f"Sorties cherchees dans : {OUTPUT_DIR}")
 
     report_path = Path(args.output) if args.output else OUTPUT_DIR / "test_report.txt"
 
@@ -390,7 +419,7 @@ def main():
         webhook_url = args.webhook if args.webhook else DISCORD_WEBHOOK_URL
 
     # Parse les commandes
-    commands = parse_commands(COMMAND_FILE)
+    commands = parse_commands(COMMAND_FILE, binary=args.binary)
 
     # Filtre
     if args.filter:
