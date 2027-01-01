@@ -18,9 +18,9 @@ def get_all_geographic_geodf(geographic_scale:GeographicScaleClip):
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "departements-50m.geojson"
             id_data_gouv = "14587662-7136-44c7-954c-3080baa1886e"
         case GeographicScaleClip.BASSIN:
-            chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "bassin-hydrographique.geojson.zip"
-            chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "BassinHydrographique_FXX.geojson"
-            id_data_gouv = "3905e8b4-fb85-4b9a-b738-dbca729dca4e"
+            chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "BD_Topage_FXX_2026-shp.zip"
+            chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "BassinHydrographique_FXX.shp"
+            id_data_gouv = "b5fb1a1b-29f8-4efa-86c3-dad4443e6e8d"
         case GeographicScaleClip.ECOREGION_HYDROLOGIQUE:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "Climato_hydro_region.geojson.zip"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "Climato_hydro_region.geojson"
@@ -30,6 +30,13 @@ def get_all_geographic_geodf(geographic_scale:GeographicScaleClip):
 
     if not chemin.exists():
         DMeteo.download_and_extract(id_data_gouv, chemin_archive, chemin)
+        # Le zip peut extraire dans un sous-dossier : on cherche le fichier
+        if not chemin.exists():
+            candidats = list(chemin.parent.rglob(chemin.name))
+            if candidats:
+                candidats[0].rename(chemin)
+            else:
+                raise FileNotFoundError(f"Fichier non trouvé après extraction : {chemin}")
     df_tout_departement = gpd.read_file(chemin).to_crs(crs="EPSG:27572")
     return df_tout_departement
 

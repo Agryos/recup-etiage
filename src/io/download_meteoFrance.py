@@ -359,20 +359,34 @@ def download_and_extract(id_datagouv:str, chemin_archive:Path,chemin_final:Path)
     utils_proxy.set_up_working_proxy()
     r = get_gouv_ressource(id_datagouv)
     success = False
-    while not success:
+    for _ in range(3):
         try:
             r.download(chemin_archive)
             success = True
-        except:
-            pass
+            break
+        except Exception as e:
+            logger.warning(f"Échec du téléchargement, nouvelle tentative : {e}")
+    if not success:
+        raise RuntimeError(f"Téléchargement échoué après 3 tentatives : {chemin_final.name}")
 
-    try:
+    # Vérifier que le fichier téléchargé est bien un archive (pas une page HTML)
+    with open(chemin_archive, "rb") as f:
+        magic = f.read(4)
+    if magic[:2] == b"\x1f\x8b":
+        # Gzip
         with gzip.open(chemin_archive, "rb") as archive:
             with open(chemin_final, "wb") as final:
                 shutil.copyfileobj(archive, final)
-    except gzip.BadGzipFile:
+    elif magic[:2] == b"PK":
+        # Zip
         with ZipFile(chemin_archive, "r") as archive:
             archive.extractall(path=chemin_final.parent)
+    else:
+        raise RuntimeError(
+            f"Fichier téléchargé invalide pour {chemin_final.name} : "
+            f"ni gzip ni zip (magic bytes: {magic!r}). "
+            f"Vérifiez que le resource ID data.gouv pointe vers un fichier téléchargeable."
+        )
 
 
 def is_date_overlapping(debut_1: datetime, fin_1: datetime, debut_2: datetime, fin_2: datetime):
