@@ -18,9 +18,9 @@ def get_all_geographic_geodf(geographic_scale:GeographicScaleClip):
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "departements-50m.geojson"
             id_data_gouv = "14587662-7136-44c7-954c-3080baa1886e"
         case GeographicScaleClip.BASSIN:
-            chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "BD_Topage_FXX_2026-shp.zip"
-            chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "BassinHydrographique_FXX.shp"
-            id_data_gouv = "b5fb1a1b-29f8-4efa-86c3-dad4443e6e8d"
+            chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "BassinHydrographique_FXX-geojson.zip"
+            chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "BassinHydrographique_FXX.geojson"
+            id_data_gouv = "6e7e3ed9-3e63-4c23-9ed7-65554b6641d2"
         case GeographicScaleClip.ECOREGION_HYDROLOGIQUE:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "Climato_hydro_region.geojson.zip"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "Climato_hydro_region.geojson"
