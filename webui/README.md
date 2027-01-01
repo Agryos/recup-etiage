@@ -63,7 +63,7 @@ webui/
 │   └── app.js          # Logique frontend (vanilla JS, sans build)
 └── README.md
 
-webui_main.py           # Point d'entrée unique (dev + compilable PyInstaller)
+webui_main.py           # Point d'entrée unique (dev + compilable Nuitka)
 ```
 
 - **Backend** : FastAPI. Sert l'interface, expose l'API REST et diffuse les
@@ -198,8 +198,7 @@ Exemple : `WEBUI_PORT=9000 python webui_main.py`
 ## Compilation en exécutable
 
 `webui_main.py` est conçu pour être compilé en un exécutable autonome, sans
-Python installé sur la machine cible. Deux outils sont supportés : **Nuitka**
-et **PyInstaller**.
+Python installé sur la machine cible, avec **Nuitka**.
 
 ### Principe
 
@@ -216,19 +215,11 @@ webui_main.dist/
 ```
 
 En mode compilé, la WebUI détecte automatiquement qu'elle est compilée
-(`sys.frozen` sous PyInstaller, ou `sys.executable` pointant vers un binaire
-non-Python sous Nuitka) et :
+(`sys.executable` pointant vers un binaire non-Python) et :
 - sert les fichiers statiques depuis le dossier de l'exécutable ;
 - lance les jobs avec `main.bin` au lieu de `python main.py`.
 
 ### Avec Nuitka
-
-> **Note plugins tiers** : le compilateur Nuitka (4.5) bute sur certains
-> packages tiers. Le plugin `scripts/nuitka_plugin_compat_fixes.py` les corrige
-> **en mémoire** (sans toucher aux fichiers installés). Corrections :
-> `numpy.testing._private.utils` (crash du compilateur sur
-> `importlib.metadata.distribution()`) et `dotenv.main` (python-dotenv ne
-> détecte pas le mode compilé, Nuitka ne set pas `sys.frozen`).
 
 1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
 
@@ -236,21 +227,23 @@ non-Python sous Nuitka) et :
    python -m nuitka main.py --mode=standalone \
        --include-package=src \
        --include-package=rasterio \
-       --disable-plugins=anti-bloat \
-       --enable-plugin=tk-inter \
-       --user-plugin=scripts/nuitka_plugin_compat_fixes.py
+       --include-package=pandas.plotting._matplotlib \
+       --include-package=pandas.core._numba.extensions \
+       --include-package=urllib3.contrib.hface \
+       --include-data-dir=data \
+       --enable-plugin=tk-inter
    ```
 
-   `--include-package=src` bundle le package local (namespace package),
-   `--include-package=rasterio` force l'inclusion de tous les modules Python de
-   `rasterio` (beaucoup sont importés par ses C extensions, dans des `.pyx` que
-   Nuitka ne parse pas), `--disable-plugins=anti-bloat` inclut tous les modules
-   (pandas, matplotlib, …), et `--user-plugin=...` corrige les bugs Nuitka sur
-   les packages tiers (voir note ci-dessus).
-
-   > **Fallback** : si le plugin ne fonctionne pas, patcher le fichier numpy :
-   > `python scripts/patch_numpy_for_nuitka.py` (idempotent, à relancer après
-   > chaque `pip install numpy`).
+   - `--include-package=src` : bundle le package local (namespace package).
+   - `--include-package=rasterio` : force l'inclusion de tous les modules Python
+     de `rasterio` (importés par ses C extensions, dans des `.pyx` que Nuitka
+     ne parse pas).
+   - `--include-package=pandas.plotting._matplotlib` / `pandas.core._numba.extensions`
+     / `urllib3.contrib.hface` : modules exclus par le plugin anti-bloat par
+     défaut mais requis au runtime.
+   - `--include-data-dir=data` : embarque les listes de référence (bassins,
+     départements, stations custom, etc.).
+   - `--enable-plugin=tk-inter` : inclut les dépendances Tk/Tcl pour matplotlib.
 
 2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
 
@@ -268,33 +261,6 @@ non-Python sous Nuitka) et :
 4. **Lancer** `webui_main.dist/webui_main.bin`, puis ouvrir
    **http://127.0.0.1:8000**.
 
-### Avec PyInstaller
-
-1. **Compiler `main.py`** :
-
-   ```bash
-   pyinstaller --onedir --name main main.py
-   ```
-
-2. **Compiler la WebUI** :
-
-   ```bash
-   # Linux / macOS (séparateur de --add-data : :)
-   pyinstaller --onedir --name webui_main \
-       --add-data "webui/static:webui/static" \
-       webui_main.py
-
-   # Windows (séparateur de --add-data : ;)
-   pyinstaller --onedir --name webui_main ^
-       --add-data "webui/static;webui/static" ^
-       webui_main.py
-   ```
-
-3. **Assembler le dossier** : dans le dossier de sortie, placer `main.bin`
-   (et son dossier de dépendances) **à côté** de `webui_main.bin`.
-
-4. **Lancer** `webui_main.bin`, puis ouvrir **http://127.0.0.1:8000**.
-
 ### Vérification
 
 Au démarrage, la WebUI loggue l'exécutable de génération qu'elle a trouvé :
@@ -308,9 +274,12 @@ erreur lisible (HTTP 500) au lieu de planter le serveur. Si l'interface
 (`webui/static/index.html`) est absente, le démarrage s'arrête avec un message
 clair.
 
-> **Note** : les chemins de sortie (`output/`, `data/`) de `main.bin` sont
-> déterminés par la compilation de `main.py` (voir `src/config/paths.py`).
-> Pensez à vérifier où `main.bin` écrit ses résultats une fois compilé.
+Pour valider le binaire compilé de bout en bout (toutes les commandes CLI,
+vérification des fichiers générés), utiliser le script de test exhaustif :
+
+```bash
+python scripts/run_test_commands.py --binary
+```
 
 ## Utilisation
 
