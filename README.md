@@ -299,25 +299,16 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 Pour générer des exécutables autonomes (sans Python installé sur la machine
 cible), compilez avec Nuitka depuis le venv.
 
-> **Note plugins tiers** : le compilateur Nuitka (4.5) bute sur certains
-> packages tiers. Le plugin `scripts/nuitka_plugin_compat_fixes.py` les corrige
-> **en mémoire** (sans toucher aux fichiers installés, donc sans réinstaller
-> après un `pip install`). Corrections actuelles :
-> - `numpy.testing._private.utils` : crash du compilateur sur
->   `importlib.metadata.distribution()` (bug Nuitka, code utilisé uniquement
->   par la suite de tests de numpy) → remplacé par des valeurs statiques sûres.
-> - `dotenv.main` (python-dotenv) : `find_dotenv` ne détecte pas le mode
->   compilé (Nuitka ne set pas `sys.frozen`) → détection complétée via le nom
->   de `sys.executable`.
-
 ```bash
 # Exécutable de génération (main.bin)
 python -m nuitka main.py --mode=standalone \
     --include-package=src \
     --include-package=rasterio \
-    --disable-plugins=anti-bloat \
-    --enable-plugin=tk-inter \
-    --user-plugin=scripts/nuitka_plugin_compat_fixes.py
+    --include-package=pandas.plotting._matplotlib \
+    --include-package=pandas.core._numba.extensions \
+    --include-package=urllib3.contrib.hface \
+    --include-data-dir=data \
+    --enable-plugin=tk-inter
 
 # Exécutable de la WebUI (webui_main.bin)
 python -m nuitka webui_main.py --mode=standalone \
@@ -330,16 +321,16 @@ python -m nuitka webui_main.py --mode=standalone \
   de `rasterio`. Beaucoup sont importés par ses C extensions (dans des `.pyx`
   que Nuitka ne parse pas, ex. `rasterio.serde`) — sans ça, ils manquent au
   runtime.
-- `--disable-plugins=anti-bloat` : inclut tous les modules (pandas, matplotlib,
-  …) — sans ça, des modules manquent au runtime.
-- `--user-plugin=scripts/nuitka_plugin_compat_fixes.py` : corrige les bugs
-  Nuitka sur les packages tiers (voir note ci-dessus).
+- `--include-package=pandas.plotting._matplotlib` : module pandas requis par
+  matplotlib (exclu par le plugin anti-bloat par défaut).
+- `--include-package=pandas.core._numba.extensions` : module pandas requis
+  pour l'accélération numba (exclu par le plugin anti-bloat par défaut).
+- `--include-package=urllib3.contrib.hface` : module requis par `cl_hubeau`
+  pour les requêtes HTTP (exclu par le plugin anti-bloat par défaut).
+- `--include-data-dir=data` : embarque les listes de référence (bassins,
+  départements, stations custom, etc.) dans `main.dist/data/`.
+- `--enable-plugin=tk-inter` : inclut les dépendances Tk/Tcl pour matplotlib.
 - `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
-
-> **Fallback** : si le plugin ne fonctionne pas (changement d'API Nuitka),
-> patcher directement le fichier numpy :
-> `python scripts/patch_numpy_for_nuitka.py` (idempotent, à relancer après
-> chaque `pip install numpy`).
 
 Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`
 (dans `webui_main.dist/`) : la WebUI lance les jobs via `main.bin`.
