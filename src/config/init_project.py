@@ -73,3 +73,7 @@ for folder in result_folder:
     (output_folder / folder).mkdir(exist_ok=True)
 
 logger.info("Initialisation projet terminé !")
+
+# Vérifier si une mise à jour est disponible (silencieux en cas d'erreur)
+from src.config.version_check import check_update
+check_update()
