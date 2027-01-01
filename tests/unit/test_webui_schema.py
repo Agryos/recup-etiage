@@ -181,3 +181,14 @@ class TestBuildCommands:
             {"start_date": "2026-09", "reseau_sandre": "BSH001"},
         )
         assert cmds[0][0] == sys.executable
+
+    def test_main_script_none_exe_autonome(self):
+        # Mode compilé : l'exécutable de génération est autonome (pas de main.py).
+        cmds = build_commands(
+            "hydraulicite",
+            {"start_date": "2026-09", "reseau_sandre": "BSH001"},
+            python_executable="/chemin/main.bin",
+            main_script=None,
+        )
+        assert cmds == [["/chemin/main.bin", "--type", "hydraulicite",
+                         "--start_date", "2026-09", "--reseau_sandre", "BSH001"]]

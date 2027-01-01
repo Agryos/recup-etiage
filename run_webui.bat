@@ -17,5 +17,5 @@ if exist "venv\Scripts\python.exe" (
 
 echo Lancement de la WebUI sur http://127.0.0.1:8000 ...
 echo Appuyez sur Ctrl+C pour arreter.
-"%PYTHON%" -m webui.app
+"%PYTHON%" webui_main.py
 pause

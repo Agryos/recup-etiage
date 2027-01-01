@@ -8,3 +8,11 @@ __pycache__
 .vscode
 run_daily.sh
 benchmark/results/
+
+# Artefacts de compilation Nuitka
+main.dist/
+webui_main.dist/
+main.build/
+webui_main.build/
+main.bin
+nuitka-crash-report.xml
