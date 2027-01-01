@@ -3,6 +3,7 @@ from src.model.enums import GeographicScaleClip,MeteoFranceDataType
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
+import numpy as np
 import geopandas as gpd
 import src.processing.meteoFrance_aggregation_donnee as MeteoAgg
 from src.processing.meteoFrance_aggregation_donnee import GroupByMethod
@@ -14,6 +15,9 @@ from src.plotting.utils import get_bassin_versant, get_geographic_element
 from src.io.download_meteoFrance import get_geographic_list
 from src.utils.utils import get_chemin_sauvegarde_meteofrance, get_chemin_sauvegarde_geographie
 import src.processing.meteofrance_normale as MeteoNormale
+from scipy.interpolate import griddata
+import rasterio
+from rasterio.transform import from_bounds
 
 # Initialiser le logger
 logger = setup_logger(name="plot_meteoFrance")
@@ -71,6 +75,90 @@ def plot_geojson_from_lambert2(output_path:Path, gdf_ready: gpd.GeoDataFrame):
         gdf_ready.to_csv(output_path.with_suffix(".csv"), mode="w", index=False)
     else:
         logger.warning("gdf empty ! " + str(output_path))
+
+
+# Colonnes à exclure de l'export GeoTIFF (coordonnées, identifiants, dates)
+_GEOTIFF_EXCLUDE_COLUMNS = {
+    "NUM_POSTE", "NOM_USUEL", "LAT", "LON", "ALTI", "AAAAMM",
+    "LAMBX", "LAMBY", "DATE_DATETIME", "DATE_DATETIME_min", "DATE_DATETIME_max",
+    "geometry",
+}
+
+def save_geotiff_from_points(gdf: gpd.GeoDataFrame, output_path: Path, pixel_size: float = 8000.0) -> None:
+    """
+    Convertit un GeoDataFrame de points en GeoTIFF multi-bandes.
+    Chaque colonne numérique (sauf coordonnées/IDs/dates) devient une bande du raster.
+    L'interpolation est faite en "nearest" pour préserver les valeurs exactes aux points.
+
+    :param gdf: GeoDataFrame de points en EPSG:27572.
+    :param output_path: Chemin de sortie du fichier .tif.
+    :param pixel_size: Taille d'un pixel en mètres (défaut: 1000m = 1km).
+    :return: Rien
+    """
+    if gdf.empty:
+        logger.warning(f"GeoDataFrame vide, pas de GeoTIFF à écrire : {output_path}")
+        return
+
+    # Identifier les colonnes de données (numériques, non exclues)
+    value_columns = [
+        c for c in gdf.columns
+        if c not in _GEOTIFF_EXCLUDE_COLUMNS
+        and pd.api.types.is_numeric_dtype(gdf[c])
+    ]
+
+    if not value_columns:
+        logger.warning(f"Aucune colonne numérique à exporter en GeoTIFF : {output_path}")
+        return
+
+    # Extraire les coordonnées
+    x = gdf.geometry.x.values
+    y = gdf.geometry.y.values
+
+    # Déterminer l'étendue et la taille de la grille
+    xmin, xmax = x.min(), x.max()
+    ymin, ymax = y.min(), y.max()
+    width = int(round((xmax - xmin) / pixel_size)) + 1
+    height = int(round((ymax - ymin) / pixel_size)) + 1
+
+    # Grille régulière
+    grid_y, grid_x = np.mgrid[
+        ymax:ymin:complex(height),
+        xmin:xmax:complex(width)
+    ]
+
+    # Interpoler chaque colonne sur la grille (nearest pour préserver les valeurs)
+    bands = np.full((len(value_columns), height, width), np.nan, dtype="float32")
+    for i, col in enumerate(value_columns):
+        z = gdf[col].values.astype("float64")
+        valid = ~np.isnan(z)
+        if valid.sum() == 0:
+            continue  # bande entièrement vide
+        grid = griddata(
+            (x[valid], y[valid]),
+            z[valid],
+            (grid_x, grid_y),
+            method="nearest"
+        )
+        bands[i] = grid.astype("float32")
+
+    # Écrire le GeoTIFF
+    transform = from_bounds(xmin, ymin, xmax, ymax, width, height)
+    with rasterio.open(
+        output_path, "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=len(value_columns),
+        dtype="float32",
+        crs="EPSG:27572",
+        transform=transform,
+        nodata=np.nan,
+    ) as dst:
+        dst.write(bands)
+        for i, col in enumerate(value_columns):
+            dst.set_band_description(i + 1, col)
+
+    logger.info(f"GeoTIFF écrit : {output_path} ({width}x{height}, {len(value_columns)} bandes)")
 
 
 def export_to_every_geographic_element(data_freq: MeteoFranceDataType, geographic_scale:GeographicScaleClip, df:pd.DataFrame, chemin_save_original:Path, is_data_aggregated:bool, is_single_data:bool):
@@ -149,6 +237,9 @@ def export_to_every_geographic_element(data_freq: MeteoFranceDataType, geographi
         # On plot le résultat
         logger.info("Sauvegarde gdf")
         plot_geojson_from_lambert2(chemin_save, gdf_second_clip)
+        # Export GeoTIFF uniquement pour les données SIM2 (grille régulière 8km)
+        if data_freq in (MeteoFranceDataType.SIM2_QUOT, MeteoFranceDataType.SIM2_MENS):
+            save_geotiff_from_points(gdf_second_clip, chemin_save.with_suffix(".tif"))
 
         # On crée les plots matplotlib associé à cette zone gégraphique.
         if (not is_single_data) and (not is_data_aggregated):
