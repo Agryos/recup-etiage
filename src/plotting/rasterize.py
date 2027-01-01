@@ -134,6 +134,7 @@ def rasterize_geojson(gdf_to_rasterize:gpd.GeoDataFrame, value_column_name:str, 
             dpi=300,
             transparent=True,
         )
+        plt.close(fig)
 
         logger.info(f"Carte de points générée : {output_path}")
         return
@@ -289,6 +290,7 @@ def rasterize_geojson(gdf_to_rasterize:gpd.GeoDataFrame, value_column_name:str, 
         dpi=300,
         transparent=True,
     )
+    plt.close(fig)
 
     logger.info(f"PNG généré : {output_path}")
 

@@ -9,9 +9,10 @@ et le mode CLI** :
 - L'ensemble des options du mode CLI (dates, réseau SANDRE, échelle
   géographique, code de zone, agrégation, graphiques, mise à jour des données…).
 
-Chaque génération est exécutée en **sous-processus** (`python main.py ...`), ce
-qui garantit un comportement strictement identique au mode CLI, une isolation
-complète (un plantage ne fait pas tomber le serveur) et une annulation simple.
+Chaque génération est exécutée en **sous-processus** (`python main.py ...` en
+mode développement, `main.bin` en mode compilé), ce qui garantit un
+comportement strictement identique au mode CLI, une isolation complète (un
+plantage ne fait pas tomber le serveur) et une annulation simple.
 
 ## Ce que l'application permet
 
@@ -54,19 +55,23 @@ webui/
 ├── __init__.py
 ├── app.py              # Application FastAPI (routes API + flux SSE)
 ├── job_manager.py      # Gestion des jobs (sous-processus + capture des logs)
+├── runner.py           # Détection du mode (dev/compilé) + résolution des chemins
 ├── schema.py           # Types de génération + construction des commandes CLI
 ├── static/
 │   ├── index.html      # Page unique (structure)
 │   ├── style.css       # Styles
 │   └── app.js          # Logique frontend (vanilla JS, sans build)
 └── README.md
+
+webui_main.py           # Point d'entrée unique (dev + compilable Nuitka)
 ```
 
 - **Backend** : FastAPI. Sert l'interface, expose l'API REST et diffuse les
   logs en temps réel via **SSE** (Server-Sent Events).
 - **Frontend** : HTML/CSS/JS vanilla, aucune étape de build.
 - **Exécution** : chaque job lance `python main.py --type ...` en
-  sous-processus, dans le même environnement (venv) que le serveur.
+  sous-processus (ou `main.bin --type ...` en mode compilé), dans le même
+  environnement que le serveur.
 
 ## Comprendre le code
 
@@ -74,8 +79,10 @@ webui/
 
 | Fichier | Rôle |
 |---------|------|
-| `app.py` | Point d'entrée FastAPI. Sert la page, expose les routes API (`/api/types`, `/api/jobs`, …) et le flux SSE des logs. Ne contient **aucune** logique métier de génération. |
+| `webui_main.py` | **Point d'entrée unique** (à la racine du projet). Lance le serveur ; c'est lui qui est compilé en exécutable. |
+| `app.py` | Application FastAPI. Sert la page, expose les routes API (`/api/types`, `/api/jobs`, …) et le flux SSE des logs. Ne contient **aucune** logique métier de génération. |
 | `job_manager.py` | Classe `Job` (état + logs d'une tâche) et `JobManager` (création, suivi, annulation). Lance les commandes en sous-processus et capture leur sortie ligne à ligne. |
+| `runner.py` | Détecte le mode (développement / compilé) et résout les chemins : dossier statique et exécutable de génération (`python main.py` en dev, `main.bin` en compilé). |
 | `schema.py` | **Source de vérité** : décrit les 6 types (champs + valeurs par défaut) et traduit les valeurs du formulaire en arguments CLI (`build_commands`). |
 | `static/index.html` | Structure de la page : formulaire + onglets Logs/Jobs. |
 | `static/app.js` | Logique frontend : charge le schéma, rend le formulaire dynamique, lance les jobs, lit le flux SSE, gère les onglets. |
@@ -157,10 +164,11 @@ pip install -r requirements.txt
 
 ## Lancement
 
-Depuis la racine du projet, dans le venv :
+Le point d'entrée unique de la WebUI est **`webui_main.py`** (à la racine du
+projet). Depuis la racine du projet, dans le venv :
 
 ```bash
-python -m webui.app
+python webui_main.py
 ```
 
 Ou via les scripts fournis :
@@ -170,6 +178,10 @@ Ou via les scripts fournis :
 
 Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 
+> `python -m webui.app` fonctionne toujours (mode développement), mais
+> `webui_main.py` est le point d'entrée recommandé : c'est lui qui est compilé
+> en exécutable (voir plus bas).
+
 ### Options de lancement
 
 | Variable | Défaut | Description |
@@ -177,11 +189,97 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 | `WEBUI_HOST` | `127.0.0.1` | Interface d'écoute |
 | `WEBUI_PORT` | `8000` | Port d'écoute |
 
-Exemple : `WEBUI_PORT=9000 python -m webui.app`
+Exemple : `WEBUI_PORT=9000 python webui_main.py`
 
 > Le serveur écoute par défaut sur `127.0.0.1` (machine locale uniquement).
 > Pour l'exposer au réseau, passez `WEBUI_HOST=0.0.0.0` — à faire uniquement
 > sur un réseau de confiance, l'API ne comporte pas d'authentification.
+
+## Compilation en exécutable
+
+`webui_main.py` est conçu pour être compilé en un exécutable autonome, sans
+Python installé sur la machine cible, avec **Nuitka**.
+
+### Principe
+
+La WebUI sert l'interface et l'API, et délègue les jobs de génération à un
+**second exécutable** `main.bin` (compilé depuis `main.py`). Les deux
+exécutables doivent être placés **dans le même dossier** :
+
+```
+webui_main.dist/
+├── webui_main.bin   # exécutable de la WebUI (serveur)
+├── main.bin         # exécutable de génération (compilé depuis main.py)
+├── webui/static/    # interface embarquée (HTML/CSS/JS)
+└── ...              # dépendances embarquées
+```
+
+En mode compilé, la WebUI détecte automatiquement qu'elle est compilée
+(`sys.executable` pointant vers un binaire non-Python) et :
+- sert les fichiers statiques depuis le dossier de l'exécutable ;
+- lance les jobs avec `main.bin` au lieu de `python main.py`.
+
+### Avec Nuitka
+
+1. **Compiler `main.py`** (si ce n'est pas déjà fait) :
+
+   ```bash
+   python -m nuitka main.py --mode=standalone \
+       --include-package=src \
+       --include-package=rasterio \
+       --include-package=pandas.plotting._matplotlib \
+       --include-package=pandas.core._numba.extensions \
+       --include-package=urllib3.contrib.hface \
+       --include-data-dir=data \
+       --enable-plugin=tk-inter
+   ```
+
+   - `--include-package=src` : bundle le package local (namespace package).
+   - `--include-package=rasterio` : force l'inclusion de tous les modules Python
+     de `rasterio` (importés par ses C extensions, dans des `.pyx` que Nuitka
+     ne parse pas).
+   - `--include-package=pandas.plotting._matplotlib` / `pandas.core._numba.extensions`
+     / `urllib3.contrib.hface` : modules exclus par le plugin anti-bloat par
+     défaut mais requis au runtime.
+   - `--include-data-dir=data` : embarque les listes de référence (bassins,
+     départements, stations custom, etc.).
+   - `--enable-plugin=tk-inter` : inclut les dépendances Tk/Tcl pour matplotlib.
+
+2. **Compiler la WebUI** (depuis la racine du projet, dans le venv) :
+
+   ```bash
+   python -m nuitka webui_main.py --mode=standalone \
+       --include-data-dir=webui/static=webui/static
+   ```
+
+   `--include-data-dir=webui/static=webui/static` embarque l'interface
+   (HTML/CSS/JS) dans le dossier de sortie.
+
+3. **Assembler le dossier** : dans `webui_main.dist/`, placer `main.bin`
+   (et ses dépendances) **à côté** de `webui_main.bin`.
+
+4. **Lancer** `webui_main.dist/webui_main.bin`, puis ouvrir
+   **http://127.0.0.1:8000**.
+
+### Vérification
+
+Au démarrage, la WebUI loggue l'exécutable de génération qu'elle a trouvé :
+
+```
+... - webui_main - INFO - Exécutable de génération : /chemin/main.bin
+```
+
+Si `main.bin` est absent, un avertissement est émis et les jobs renvoient une
+erreur lisible (HTTP 500) au lieu de planter le serveur. Si l'interface
+(`webui/static/index.html`) est absente, le démarrage s'arrête avec un message
+clair.
+
+Pour valider le binaire compilé de bout en bout (toutes les commandes CLI,
+vérification des fichiers générés), utiliser le script de test exhaustif :
+
+```bash
+python scripts/run_test_commands.py --binary
+```
 
 ## Utilisation
 

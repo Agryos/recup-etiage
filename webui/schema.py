@@ -153,7 +153,7 @@ def build_commands(
     type_key: str,
     params: dict,
     python_executable: Optional[str] = None,
-    main_script: str = "main.py",
+    main_script: Optional[str] = "main.py",
 ) -> List[List[str]]:
     """
     Construit la liste des commandes CLI à exécuter pour un type de génération.
@@ -162,13 +162,16 @@ def build_commands(
         type_key: Clé du type (hydraulicite, vcn3, both, meteo, onde, stations-sites).
         params: Valeurs saisies dans le formulaire.
         python_executable: Interpréteur Python (défaut : celui du serveur).
-        main_script: Chemin du script principal (défaut : main.py).
+        main_script: Chemin du script principal (défaut : main.py). À passer à
+            ``None`` quand l'exécutable de génération est autonome (mode
+            compilé : ``main.bin``), auquel cas il n'est pas ajouté à la
+            commande.
 
     Returns:
         Liste de commandes (chaque commande est une liste d'arguments).
     """
     py = python_executable or sys.executable
-    base = [py, main_script]
+    base = [py] + ([main_script] if main_script else [])
 
     if type_key == "hydraulicite":
         return [base + [

@@ -21,6 +21,7 @@ recup-etiage/
 ├── src/
 │   ├── cli/             # Interface CLI et mode interactif
 │   ├── config/          # Configuration, logging, chemins, styles
+│   ├── db/              # Requêtes DuckDB (calculs vectorisés)
 │   ├── io/              # Téléchargement (Hub'Eau, MétéoFrance, Pynsee)
 │   ├── model/           # Enums et utilitaires de modèle
 │   ├── plotting/        # Cartes et graphiques
@@ -33,6 +34,22 @@ recup-etiage/
 ├── output/              # Résultats générés (ignoré par git)
 └── data/                # Données
 ```
+
+### Branches
+
+| Branche | Description |
+|---------|-------------|
+| `master` | Version principale avec DuckDB (requiert CPU AVX2) |
+| `no-duckDB/old-no-duck-db` | Version sans DuckDB (pour serveurs sans AVX2), mêmes optimisations Pandas |
+
+> **Note** : DuckDB utilise des instructions AVX2. Sur un serveur sans AVX2, le programme crash avec `Illegal instruction`. Utiliser la branche `no-duckDB/old-no-duck-db` dans ce cas.
+
+#### Quand utiliser `no-duckDB/old-no-duck-db` ?
+
+- **Serveur de production sans AVX2** : si le serveur où tourne le programme régulièrement (ex. serveur de stage) ne supporte pas AVX2, basculer sur cette branche.
+- **Vérifier le support AVX2** : `grep -o 'avx2' /proc/cpuinfo | head -1` (si vide, pas de support).
+- **Synchronisation** : les optimisations non-DuckDB (R-Tree, logs, téléchargement ciblé) sont présentes sur les deux branches. Seuls les calculs VCN3/hydraulicité diffèrent (DuckDB vs Pandas).
+- **Ne pas merger** les deux branches : elles sont maintenues en parallèle. Les changements communs (logs, IO, plotting) doivent être appliqués sur les deux.
 
 ## 3. Lancer le programme
 
@@ -53,6 +70,16 @@ python main.py --type hydraulicite      # mode CLI
 - **Types** : indiquer les types des paramètres et retours quand c'est simple.
 - **Docstrings** : décrire le rôle de la fonction, ses `:param:` et `:return:`.
 - **Pas de données sensibles** : ne jamais committer `.env` (proxy, webhook). Utiliser `.env_example` comme modèle.
+
+### DuckDB
+
+Les calculs lourds (VCN3, hydraulicité) utilisent **DuckDB** en mode in-memory pour lire directement les CSV via des vues SQL.
+
+- **Connexion** : `src/db/connection.py` → `get_connection()`, `create_view_from_csv_glob()`
+- **Requêtes** : `src/db/queries.py` → fonctions `compute_*`
+- **Règle** : une seule passe SQL par calcul, pas de boucle Python qui relance la même requête.
+- **Types** : toujours `CAST(colonne AS DOUBLE)` pour les colonnes lues depuis les CSV (sinon VARCHAR).
+- **Option** : `union_by_name=true` dans `read_csv` pour gérer les schémas légèrement différents entre fichiers.
 
 ## 5. Tests
 

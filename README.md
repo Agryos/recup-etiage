@@ -26,8 +26,14 @@ Pour utiliser ce programme, vous avez besoin de :
 - **Python 3.11 ou supérieur** installé
 - Git (git bash) installé
 - Une connexion internet (pour télécharger les données et les paquets nécessaires)
+- **CPU avec support AVX2** (pour DuckDB) — la plupart des CPU récents l'ont
 
 > ⚠️ **Important** : Si vous êtes sur le réseau interne de votre organisation, vous devrez peut-être configurer un proxy (voir section dédiée plus bas).
+
+> 💡 **Serveur sans AVX2 ?** Si votre serveur ne supporte pas AVX2 (erreur `Illegal instruction`), utilisez la branche `no-duckDB/old-no-duck-db` qui contient les mêmes optimisations sans DuckDB :
+> ```bash
+> git checkout no-duckDB/old-no-duck-db
+> ```
 
 ---
 
@@ -287,6 +293,47 @@ Puis ouvrez **http://127.0.0.1:8000** dans votre navigateur.
 > **Documentation complète** de la WebUI — fonctionnalités, paramètres,
 > architecture, compréhension du code et API — dans
 > [`webui/README.md`](webui/README.md).
+
+#### Compilation en exécutable (Nuitka)
+
+Pour générer des exécutables autonomes (sans Python installé sur la machine
+cible), compilez avec Nuitka depuis le venv.
+
+```bash
+# Exécutable de génération (main.bin)
+python -m nuitka main.py --mode=standalone \
+    --include-package=src \
+    --include-package=rasterio \
+    --include-package=pandas.plotting._matplotlib \
+    --include-package=pandas.core._numba.extensions \
+    --include-package=urllib3.contrib.hface \
+    --include-data-dir=data \
+    --enable-plugin=tk-inter
+
+# Exécutable de la WebUI (webui_main.bin)
+python -m nuitka webui_main.py --mode=standalone \
+    --include-data-dir=webui/static=webui/static
+```
+
+- `--include-package=src` : bundle le package local `src` (namespace package,
+  Nuitka ne le détecte pas sinon).
+- `--include-package=rasterio` : force l'inclusion de tous les modules Python
+  de `rasterio`. Beaucoup sont importés par ses C extensions (dans des `.pyx`
+  que Nuitka ne parse pas, ex. `rasterio.serde`) — sans ça, ils manquent au
+  runtime.
+- `--include-package=pandas.plotting._matplotlib` : module pandas requis par
+  matplotlib (exclu par le plugin anti-bloat par défaut).
+- `--include-package=pandas.core._numba.extensions` : module pandas requis
+  pour l'accélération numba (exclu par le plugin anti-bloat par défaut).
+- `--include-package=urllib3.contrib.hface` : module requis par `cl_hubeau`
+  pour les requêtes HTTP (exclu par le plugin anti-bloat par défaut).
+- `--include-data-dir=data` : embarque les listes de référence (bassins,
+  départements, stations custom, etc.) dans `main.dist/data/`.
+- `--enable-plugin=tk-inter` : inclut les dépendances Tk/Tcl pour matplotlib.
+- `--include-data-dir=webui/static=webui/static` : embarque l'interface web.
+
+Placez ensuite `main.bin` (et `main.dist/`) **à côté** de `webui_main.bin`
+(dans `webui_main.dist/`) : la WebUI lance les jobs via `main.bin`.
 
 ---
 
