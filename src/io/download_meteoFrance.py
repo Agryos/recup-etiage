@@ -369,22 +369,25 @@ def download_and_extract(id_datagouv:str, chemin_archive:Path,chemin_final:Path)
     if not success:
         raise RuntimeError(f"Téléchargement échoué après 3 tentatives : {chemin_final.name}")
 
-    # Vérifier que le fichier téléchargé est bien un archive (pas une page HTML)
+    # Détecter le type de fichier et extraire/copier en conséquence
     with open(chemin_archive, "rb") as f:
         magic = f.read(4)
     if magic[:2] == b"\x1f\x8b":
-        # Gzip
+        # Gzip → décompresser vers le fichier final
         with gzip.open(chemin_archive, "rb") as archive:
             with open(chemin_final, "wb") as final:
                 shutil.copyfileobj(archive, final)
     elif magic[:2] == b"PK":
-        # Zip
+        # Zip → extraire dans le dossier parent du fichier final
         with ZipFile(chemin_archive, "r") as archive:
             archive.extractall(path=chemin_final.parent)
+    elif magic[:1] in (b"{", b"["):
+        # Fichier brut (GeoJSON, CSV, etc.) → copier tel quel
+        shutil.copy2(chemin_archive, chemin_final)
     else:
         raise RuntimeError(
             f"Fichier téléchargé invalide pour {chemin_final.name} : "
-            f"ni gzip ni zip (magic bytes: {magic!r}). "
+            f"ni gzip, ni zip, ni fichier texte (magic bytes: {magic!r}). "
             f"Vérifiez que le resource ID data.gouv pointe vers un fichier téléchargeable."
         )
 
