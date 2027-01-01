@@ -12,15 +12,15 @@ def get_all_geographic_geodf(geographic_scale:GeographicScaleClip):
         case GeographicScaleClip.REGION_BASSIN | GeographicScaleClip.REGION_ADMINISTRATIVE:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "regions-100m.geojson.gz"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "regions-100m.geojson"
-            id_data_gouv = "aa76860a-51af-4744-a593-4c19af2570b8"
+            id_data_gouv = "225bbf1f-13c4-4913-bd8a-55c2f28e0149"
         case GeographicScaleClip.DEPARTEMENT_BASSIN | GeographicScaleClip.DEPARTEMENT_ADMINISTRATIF:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "departements-50m.geojson.gz"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "departements-50m.geojson"
-            id_data_gouv = "93a2ba8f-e30f-4916-a73b-0c4d87247ace"
+            id_data_gouv = "14587662-7136-44c7-954c-3080baa1886e"
         case GeographicScaleClip.BASSIN:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "bassin-hydrographique.geojson.zip"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "BassinHydrographique_FXX.geojson"
-            id_data_gouv = "b0761a88-b59f-466f-a3cc-b97f237fd732"
+            id_data_gouv = "3905e8b4-fb85-4b9a-b738-dbca729dca4e"
         case GeographicScaleClip.ECOREGION_HYDROLOGIQUE:
             chemin_archive = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis_archive" / "Climato_hydro_region.geojson.zip"
             chemin = OUTPUT_DIR / "meteoFrance" / "downloaded_data" / "delimitation_qgis" / "Climato_hydro_region.geojson"

@@ -12,7 +12,7 @@ from src.model.enums import GeographicScaleClip
 from src.config.paths import OUTPUT_DIR
 from src.config.logging_config import setup_logger
 from src.io.pynsee_departement import get_departements_from_regions
-from src.plotting.utils import get_bassin_versant, get_geographic_element
+from src.plotting.utils import get_bassin_versant, get_geographic_element, get_all_geographic_geodf
 from src.io.download_meteoFrance import get_geographic_list
 
 # Initialiser le logger
@@ -408,13 +408,7 @@ def get_graphic_parameter(unit_to_get_graphic: str) -> tuple[str, bool, list[str
 
 
 def get_departement_to_draw_from_region(code_zone: str) -> gpd.GeoDataFrame:
-    DEPARTEMENT = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/departements-50m.geojson"
-    if not DEPARTEMENT.exists():
-        # TODO automatic download
-        logger.error("Le fichier de délimitation n'a pas été téléchargé.")
-        logger.error("Téléchagez le fichier https://www.data.gouv.fr/api/1/datasets/r/93a2ba8f-e30f-4916-a73b-0c4d87247ace, décompressez et placez le " + DEPARTEMENT)
-        pass # 93a2ba8f-e30f-4916-a73b-0c4d87247ace
-    geo_departement_mask = gpd.read_file(DEPARTEMENT).to_crs(2154)
+    geo_departement_mask = get_all_geographic_geodf(GeographicScaleClip.DEPARTEMENT_ADMINISTRATIF).to_crs(2154)
     geo_departement_mask = geo_departement_mask[
         geo_departement_mask["code"].isin(get_departements_from_regions(code_zone))]
     return geo_departement_mask
@@ -458,42 +452,36 @@ def rasterize_geodataframe_geographiv_zone(
     # Pour REGION_BASSIN et DEPARTEMENT_BASSIN, on a besoin de clipper à la fois
     # par la zone géographique ET par le bassin
     is_bassin_clip_required = False
-    # On met la colonne contenant les codes d'identification des zones geographiques et le chemin vers le fichier.
+    # On met la colonne contenant les codes d'identification des zones geographiques.
     match geographic_zone:
         case GeographicScaleClip.BASSIN:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/BassinHydrographique_FXX.geojson"
             mask_column_name = "CdBH"
         case GeographicScaleClip.REGION_ADMINISTRATIVE:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/regions-100m.geojson"
             mask_column_name = "code"
             geojson_to_draw = get_departement_to_draw_from_region(code_zone)
         case GeographicScaleClip.REGION_BASSIN:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/regions-100m.geojson"
             mask_column_name = "code"
             geojson_to_draw = get_departement_to_draw_from_region(code_zone)
             is_bassin_clip_required = True
         case GeographicScaleClip.DEPARTEMENT_ADMINISTRATIF:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/departements-50m.geojson"
             mask_column_name = "code"
         case GeographicScaleClip.DEPARTEMENT_BASSIN:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/departements-50m.geojson"
             mask_column_name = "code"
             is_bassin_clip_required = True
             geojson_to_draw = get_geographic_element(GeographicScaleClip.DEPARTEMENT_BASSIN,code_zone).to_crs(2154)
         case GeographicScaleClip.ECOREGION_HYDROLOGIQUE:
-            mask_file_path = OUTPUT_DIR / "meteoFrance/downloaded_data/delimitation_qgis/Climato_hydro_region.geojson"
             mask_column_name = "code"
         case _:
             logger.error(f"Échelle géographique non prise en charge : {geographic_zone}")
             raise NotImplementedError(f"Échelle géographique non prise en charge : {geographic_zone}")
 
-    # Charger le masque et filtrer selon le code de la zone
-    geo_mask = gpd.read_file(mask_file_path).to_crs(2154)
+    # Charger le masque (téléchargement automatique si absent) et filtrer selon le code de la zone
+    geo_mask = get_all_geographic_geodf(geographic_zone).to_crs(2154)
     geo_mask = geo_mask[geo_mask[mask_column_name] == code_zone]
 
     if geo_mask.empty:
-        logger.error(f"Aucune zone trouvée avec le code {code_zone} dans {mask_file_path}.")
-        raise ValueError(f"Aucune zone trouvée avec le code {code_zone} dans {mask_file_path}.")
+        logger.error(f"Aucune zone trouvée avec le code {code_zone} pour l'échelle {geographic_zone}.")
+        raise ValueError(f"Aucune zone trouvée avec le code {code_zone} pour l'échelle {geographic_zone}.")
 
     # Pour REGION_BASSIN et DEPARTEMENT_BASSIN, on doit clipper le masque avec le bassin
     if is_bassin_clip_required:
