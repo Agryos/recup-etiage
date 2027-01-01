@@ -307,7 +307,7 @@ python -m nuitka main.py --mode=standalone \
     --include-package=pandas.plotting._matplotlib \
     --include-package=pandas.core._numba.extensions \
     --include-package=urllib3.contrib.hface \
-    --include-data-dir=data \
+    --include-data-dir=data=data \
     --enable-plugin=tk-inter
 
 # Exécutable de la WebUI (webui_main.bin)
